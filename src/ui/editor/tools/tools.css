@@ -1,0 +1,120 @@
+/* Draw dock tools, palettes and the settings sheet. Tokens only (ui/theme.css). */
+
+/* Centered without left:50% (which would cap the shrink-to-fit width at half the stage). Wraps
+   only when the stage really is too narrow. */
+.stage > .drawdock {
+  left: 12px;
+  right: 12px;
+  transform: none;
+  width: fit-content;
+  margin-inline: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.drawdock .drawdock__tools { align-items: center; gap: 10px; }
+.drawdock__settings { min-width: var(--tap); padding: 0; }
+
+.tools__group { display: flex; align-items: center; gap: 6px; }
+.tools__options {
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+
+.tools__tool {
+  flex-direction: column;
+  gap: 0;
+  min-width: 64px;
+  min-height: 56px;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tools__size { min-width: var(--tap); padding: 0; }
+.tools__size.active { background: var(--accent); }
+.tools__dot {
+  display: block;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.tools__anchor { position: relative; }
+.tools__current {
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+  min-height: var(--tap);
+  border-color: var(--ink);
+}
+.tools__current.is-off { opacity: 0.45; }
+.tools__mini { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
+.tools__recent { display: flex; gap: 4px; }
+.tools__recent:empty { display: none; }
+
+.tools__popover {
+  position: absolute;
+  bottom: calc(100% + 18px);
+  right: -8px;
+  white-space: normal;
+}
+
+.tools__swatches {
+  display: grid;
+  grid-template-columns: repeat(6, var(--tap));
+  gap: 8px;
+}
+.tools__swatches--ink { grid-template-columns: repeat(5, var(--tap)); }
+.tools__swatches .swatch { width: var(--tap); height: var(--tap); min-width: var(--tap); min-height: var(--tap); }
+
+.tools__segmented {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--desk);
+}
+.tools__segmented button { background: transparent; padding: 0 12px; font-weight: 700; }
+.tools__segmented button.active { background: var(--accent); color: var(--accent-ink); }
+
+.fillpalette__label {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+.fillpalette__more { width: 100%; margin-top: 12px; font-weight: 700; }
+.fillpalette__custom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-weight: 700;
+}
+.fillpalette__custom input { width: 96px; padding: 4px; cursor: pointer; }
+
+/* ---------- settings sheet ---------- */
+
+.settings { width: min(560px, 92vw); white-space: normal; }
+.settings__row > div:first-child { flex: 1; min-width: 0; }
+.settings__row > :last-child { flex: none; }
+.settings h2 { font-size: 30px; margin-bottom: 8px; }
+.settings__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.settings__name { font-family: var(--font-ui); font-size: 18px; font-weight: 700; letter-spacing: 0; }
+.settings__hint { margin: 2px 0 0; color: var(--ink-dim); font-size: 14px; }
+.settings__switch { min-width: 84px; font-weight: 700; border: 2px solid var(--line); }
+.settings__switch.active { background: var(--ok); color: var(--accent-ink); border-color: var(--ok); }
+.settings__actions { display: flex; justify-content: flex-end; margin-top: 18px; }
+
+/* Keep the dock on one row on ~1280px tablets: recents stay reachable in the palette popover. */
+@media (max-width: 1440px) {
+  .tools__recent { display: none; }
+  .tools__segmented .label-wide { display: none; }
+}

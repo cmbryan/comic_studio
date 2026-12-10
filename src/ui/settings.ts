@@ -63,3 +63,46 @@ export function subscribeSettings(cb: () => void): () => void {
 export function useSettings(): AppSettings {
   return useSyncExternalStore(subscribeSettings, getSettings)
 }
+
+// --- pen detection (device state, not a setting) ------------------------------------------------
+
+const PEN_SEEN_KEY = `${LOCAL_STORAGE_PREFIX}pen-seen`
+let penSeen: boolean | null = null
+
+/** True once a `pointerType === 'pen'` event has been seen on this device (persisted). */
+export function isPenSeen(): boolean {
+  if (penSeen === null) {
+    try {
+      penSeen = localStorage.getItem(PEN_SEEN_KEY) === '1'
+    } catch {
+      penSeen = false
+    }
+  }
+  return penSeen
+}
+
+/** Record that this device has a pen; Pen Only 'auto' turns on from now on. */
+export function markPenSeen(): void {
+  if (isPenSeen()) return
+  penSeen = true
+  try {
+    localStorage.setItem(PEN_SEEN_KEY, '1')
+  } catch {
+    // ignore
+  }
+  for (const l of listeners) l()
+}
+
+/** Pen Only mode in effect: the override, or (auto) whether a pen has been seen. */
+export function resolvePenOnly(setting: AppSettings['penOnly'], seen: boolean): boolean {
+  return setting === 'on' || (setting === 'auto' && seen)
+}
+
+export function isPenOnlyActive(): boolean {
+  return resolvePenOnly(getSettings().penOnly, isPenSeen())
+}
+
+/** React hook: whether a pen has been seen (re-renders when first detected). */
+export function usePenSeen(): boolean {
+  return useSyncExternalStore(subscribeSettings, isPenSeen)
+}

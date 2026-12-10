@@ -5,5 +5,6 @@
 export * from './util'
 export * from './pages'
 export * from './frames'
+export * from './art'
 export * from './sketch'
 export * from './bubbles'

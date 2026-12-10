@@ -3,13 +3,15 @@ import { bleedRect } from '../core/geometry'
 import type { ComicPage, ComicProject } from '../core/schema'
 import { getAssetImage, loadAssetImage } from './assetImages'
 import { drawPage, type DrawPageOptions } from './drawPage'
+import { peekFillRaster } from './fillCache'
 
 /**
- * Fill rasters for thumbnails/cover. Off by default: fillCache.getFillRaster(frame, density)
- * recomputes when the density changes, so asking at thumbnail density could thrash the screen
- * cache. Set this (e.g. to a non-invalidating "peek" of the latest raster) once fillCache offers one.
+ * Fill rasters for thumbnails/cover: a non-invalidating peek of the screen cache's latest raster
+ * (fillCache.getFillRaster would recompute at thumbnail density and thrash the screen cache).
+ * Frames never shown on screen this session have no raster yet → no fill in their thumbnail.
+ * PageStrip redraws thumbnails on onFillRasterUpdate.
  */
-export let thumbnailFillSource: DrawPageOptions['getFillRaster'] = undefined
+export let thumbnailFillSource: DrawPageOptions['getFillRaster'] = peekFillRaster
 export function setThumbnailFillSource(fn: DrawPageOptions['getFillRaster']): void {
   thumbnailFillSource = fn
 }

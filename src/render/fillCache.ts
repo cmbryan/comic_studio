@@ -106,6 +106,11 @@ export interface FillWorkerPort {
 
 export interface FillRasterCache {
   getFillRaster(frame: ComicFrame, pxPerPageUnit: number): FillRaster | undefined
+  /**
+   * Latest raster placed for `frame` (possibly stale), WITHOUT scheduling work or touching LRU order.
+   * For thumbnails / cover: never thrashes the screen cache with other densities.
+   */
+  peekFillRaster(frame: ComicFrame): FillRaster | undefined
   onFillRasterUpdate(cb: () => void): () => void
   /** Drop a frame's raster (e.g. frame deleted). */
   evict(frameId: string): void
@@ -239,6 +244,11 @@ export function createFillRasterCache(createWorker: () => FillWorkerPort, budget
 
   return {
     getFillRaster,
+    peekFillRaster(frame) {
+      if (frame.fills.length === 0) return undefined
+      const r = entries.get(frame.id)?.raster
+      return r && place(r, frame)
+    },
     onFillRasterUpdate(cb) {
       listeners.add(cb)
       return () => listeners.delete(cb)
@@ -266,6 +276,11 @@ function cache(): FillRasterCache {
 
 export function getFillRaster(frame: ComicFrame, pxPerPageUnit: number): FillRaster | undefined {
   return cache().getFillRaster(frame, pxPerPageUnit)
+}
+
+/** Non-invalidating read of the latest raster (thumbnails). Never creates the worker. */
+export function peekFillRaster(frame: ComicFrame): FillRaster | undefined {
+  return defaultCache?.peekFillRaster(frame)
 }
 
 /** Subscribe to "a raster became ready" (caller should redraw). Returns unsubscribe. */

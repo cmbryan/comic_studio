@@ -251,14 +251,14 @@ test.describe('bubbles', () => {
     await page.mouse.up()
     expect(previewInk).toBe(true)
     expectNear((await geometry(page, id)).center, center(target.bounds))
-    expect(await pastCount(page)).toBe(steps)
+    expect(await pastCount(page)).toBe(steps + 1) // the ink stroke (one undo step); bubble untouched
 
     // tap selects, then a drag moves it
     await page.mouse.click(from.x, from.y)
     expect(await selectedBubble(page)).toBe(id)
     await drag(page, from, { x: from.x - 50, y: from.y + 40 })
     expect((await geometry(page, id)).center.x).toBeLessThan(center(target.bounds).x - 20)
-    expect(await pastCount(page)).toBe(steps + 1)
+    expect(await pastCount(page)).toBe(steps + 2)
     await page.screenshot({ path: test.info().outputPath('bubble-draw-mode.png') })
   })
 })

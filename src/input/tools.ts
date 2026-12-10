@@ -9,9 +9,13 @@
  * Tools:
  * - draw in-progress feedback on the preview canvas (`ctx.preview`), never on the scene;
  * - record their result with `ctx.commitFrame(...)` / `ctx.commit(...)` exactly once per gesture
- *   (= one undo step), then clear the preview;
+ *   (= one undo step), then `ctx.preview.clearAfterRender()` (keeps the preview until the scene has
+ *   drawn the committed result in the same frame → no flicker);
  * - on cancel, discard everything and clear the preview.
  * For ink, use `e.getCoalescedEvents()` inside onPointerMove.
+ *
+ * The concrete tools live in src/input/drawTools/ (ink, eraser, bucket, fill-eraser) and register
+ * themselves on import (drawTools/index.ts, imported by PointerRouter).
  */
 import { contentToPage, pageToContent, pageToScreen, screenToPage, type Camera } from '../core/geometry'
 import type { ComicFrame, ComicPage, ComicProject, Point } from '../core/schema'
@@ -32,6 +36,8 @@ export interface PreviewSurface {
   applyPageTransform(): void
   /** Clip to the active frame's bounds (call after save(), in any transform). */
   clipToFrame(): void
+  /** Clear the preview right after the scene's next redraw (use after committing). */
+  clearAfterRender(): void
 }
 
 export interface ToolContext {
@@ -43,6 +49,8 @@ export interface ToolContext {
   readonly camera: Camera
   /** CSS px per content unit (camera.scale × frame.content.scale). */
   readonly screenPxPerContentUnit: number
+  /** Device px per page unit of the scene canvas (fill raster / fill eraser density input). */
+  readonly devicePxPerPageUnit: number
   /** Canvas-relative CSS px of an event. */
   screenPoint(e: { clientX: number; clientY: number }): Point
   screenToPage(p: Point): Point
@@ -90,6 +98,7 @@ export interface ToolContextHost {
   previewCanvas: HTMLCanvasElement
   dpr(): number
   requestRender(): void
+  clearPreviewAfterRender(): void
 }
 
 /** Build a context for the current active frame, or null if Draw Mode has no valid frame. */
@@ -129,6 +138,7 @@ export function createToolContext(host: ToolContextHost): ToolContext | null {
       pctx.clip()
       pctx.setTransform(t)
     },
+    clearAfterRender: host.clearPreviewAfterRender,
   }
 
   return {
@@ -137,6 +147,7 @@ export function createToolContext(host: ToolContextHost): ToolContext | null {
     frame,
     camera,
     screenPxPerContentUnit: camera.scale * frame.content.scale,
+    devicePxPerPageUnit: camera.scale * dpr,
     screenPoint(e) {
       const r = host.elementRect()
       return { x: e.clientX - r.left, y: e.clientY - r.top }

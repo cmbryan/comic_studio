@@ -1,10 +1,14 @@
-/** Draw Mode chrome: persistent "Back to Full Page", frame stepping, and the tool slot. */
+/** Draw Mode chrome: persistent "Back to Full Page", frame stepping, tools + options, settings. */
+import { useState } from 'react'
 import { backToFullPage, zoomToFrame } from '../store/actions'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { IconBack, IconFullPage, IconNext } from './icons'
-import { SketchControls } from './sketch/SketchControls'
 import { AddBubbleButton } from './bubbles/AddBubbleButton' // #22
+import { SketchControls } from './sketch/SketchControls'
+import { ToolButtons, ToolOptions } from './tools/DrawTools'
+import { SettingsSheet } from './tools/SettingsSheet'
+import { IconGear } from './tools/toolIcons'
 
 export function DrawDock() {
   const activeId = useEditorStore((s) => s.activeFrameId)
@@ -12,12 +16,13 @@ export function DrawDock() {
   const frameIds = useProjectStore((s) => s.project?.pages.find((p) => p.id === pageId)?.frames.map((f) => f.id).join(' ') ?? '')
   const ids = frameIds ? frameIds.split(' ') : []
   const i = activeId ? ids.indexOf(activeId) : -1
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
     <div className="drawdock" role="toolbar" aria-label="Draw tools">
       <button className="primary drawdock__back" onClick={() => void backToFullPage()} data-testid="back-to-page">
         <IconFullPage />
-        <span>Back to Full Page</span>
+        <span className="label-wide">Back to Full Page</span>
       </button>
 
       <div className="drawdock__frames">
@@ -32,18 +37,25 @@ export function DrawDock() {
         </button>
       </div>
 
-      <SketchControls />
-
       {/*
         ===== TOOL SLOT (Draw Mode) =====
-        Future tickets add their tool buttons and option pickers here:
-        ink (#13: size + INK_PALETTE), eraser (#14), bucket / fill eraser (#20: FILL_PALETTE + recent),
-        bubbles (#22), sketch place/lock/hide (#16/#17).
-        Select a tool with setTool(id) from ui/store/actions; options live in editor.toolOptions.
-        Tools themselves register via registerTool() in src/input/tools.ts.
+        Ink / Eraser / Fill buttons + options of the active tool (tools/DrawTools.tsx; add a tool
+        button there via DRAW_TOOL_BUTTONS). Other features (bubbles #22, sketch place/lock/hide
+        #16/#17) render their buttons in the `draw-extras` slot below.
       */}
-      <div className="drawdock__tools" data-slot="draw-tools" />
-      <AddBubbleButton placement="dock" /> {/* #22 */}
+      <div className="drawdock__tools" data-slot="draw-tools">
+        <ToolButtons />
+        <ToolOptions />
+      </div>
+      <div className="drawdock__tools" data-slot="draw-extras">
+        <SketchControls />
+        <AddBubbleButton placement="dock" /> {/* #22 */}
+      </div>
+
+      <button className="ghost drawdock__settings" aria-label="Settings" onClick={() => setSettingsOpen(true)} data-testid="open-settings">
+        <IconGear />
+      </button>
+      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   )
 }
