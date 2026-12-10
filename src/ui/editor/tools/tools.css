@@ -112,3 +112,9 @@
 .settings__switch { min-width: 84px; font-weight: 700; border: 2px solid var(--line); }
 .settings__switch.active { background: var(--ok); color: var(--accent-ink); border-color: var(--ok); }
 .settings__actions { display: flex; justify-content: flex-end; margin-top: 18px; }
+
+/* Keep the dock on one row on ~1280px tablets: recents stay reachable in the palette popover. */
+@media (max-width: 1440px) {
+  .tools__recent { display: none; }
+  .tools__segmented .label-wide { display: none; }
+}

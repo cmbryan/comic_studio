@@ -4,6 +4,8 @@ import { backToFullPage, zoomToFrame } from '../store/actions'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { IconBack, IconFullPage, IconNext } from './icons'
+import { AddBubbleButton } from './bubbles/AddBubbleButton' // #22
+import { SketchControls } from './sketch/SketchControls'
 import { ToolButtons, ToolOptions } from './tools/DrawTools'
 import { SettingsSheet } from './tools/SettingsSheet'
 import { IconGear } from './tools/toolIcons'
@@ -45,7 +47,10 @@ export function DrawDock() {
         <ToolButtons />
         <ToolOptions />
       </div>
-      <div className="drawdock__tools" data-slot="draw-extras" />
+      <div className="drawdock__tools" data-slot="draw-extras">
+        <SketchControls />
+        <AddBubbleButton placement="dock" /> {/* #22 */}
+      </div>
 
       <button className="ghost drawdock__settings" aria-label="Settings" onClick={() => setSettingsOpen(true)} data-testid="open-settings">
         <IconGear />

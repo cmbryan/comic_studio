@@ -10,7 +10,8 @@ import type { SnapGuides } from '../core/snapping'
 import { getAssetImage, onAssetImageLoaded } from './assetImages'
 import { drawPage } from './drawPage'
 import { getFillRaster, onFillRasterUpdate } from './fillCache'
-import { drawFocus, drawSelection, drawSnapGuides, type OverlayColors } from './overlay'
+import { getBubbleLayout } from './drawBubble'
+import { drawBubbleSelection, drawFocus, drawSelection, drawSnapGuides, type OverlayColors } from './overlay'
 
 export interface SceneState {
   project: ComicProject | null
@@ -20,6 +21,8 @@ export interface SceneState {
   selectedFrameId: string | null
   activeFrameId: string | null
   snapGuides: SnapGuides
+  /** #22: bubble whose selection handles are drawn (null while its text is being edited). */
+  selectedBubbleId?: string | null
 }
 
 function cssVar(name: string, fallback: string): string {
@@ -86,7 +89,7 @@ export class SceneRenderer {
 
   renderNow(): void {
     const ctx = this.ctx
-    const { project, page, camera, mode, selectedFrameId, activeFrameId, snapGuides } = this.getState()
+    const { project, page, camera, mode, selectedFrameId, activeFrameId, snapGuides, selectedBubbleId } = this.getState()
     const dpr = this.dpr
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, this.scene.width, this.scene.height)
@@ -123,6 +126,8 @@ export class SceneRenderer {
       if (f) drawSelection(ctx, f.bounds, camera, this.colors)
       drawSnapGuides(ctx, snapGuides, camera, vp, this.colors)
     }
+    const bubble = selectedBubbleId ? page.bubbles.find((b) => b.id === selectedBubbleId) : undefined
+    if (bubble) drawBubbleSelection(ctx, page, bubble, getBubbleLayout(ctx, bubble), camera, this.colors) // #22
   }
 
   /** Clear the preview canvas (tools call this when a stroke ends or is cancelled). */

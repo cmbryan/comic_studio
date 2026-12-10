@@ -4,11 +4,13 @@
  */
 import { useEffect, useRef } from 'react'
 import { attachPointerRouter } from '../../input/PointerRouter'
+import { ensureFontsLoaded } from '../../render/fonts'
 import { SceneRenderer, type SceneState } from '../../render/SceneRenderer'
 import { fitCurrentPage } from '../store/actions'
 import { setViewportSize } from '../store/camera'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
+import { useBubbleEditStore } from './bubbles/bubbleActions'
 
 function sceneState(): SceneState {
   const project = useProjectStore.getState().project
@@ -21,6 +23,8 @@ function sceneState(): SceneState {
     selectedFrameId: ed.selectedFrameId,
     activeFrameId: ed.activeFrameId,
     snapGuides: ed.snapGuides,
+    // #22: no handles on the bubble whose text is being edited
+    selectedBubbleId: useBubbleEditStore.getState().session ? null : ed.selectedBubbleId,
   }
 }
 
@@ -52,15 +56,23 @@ export function EditorCanvas() {
         s.mode !== p.mode ||
         s.selectedFrameId !== p.selectedFrameId ||
         s.activeFrameId !== p.activeFrameId ||
-        s.snapGuides !== p.snapGuides
+        s.snapGuides !== p.snapGuides ||
+        s.selectedBubbleId !== p.selectedBubbleId
       )
         renderer.invalidate()
       if (s.mode !== p.mode || s.activeFrameId !== p.activeFrameId) renderer.clearPreview()
     })
     const detach = attachPointerRouter({ element: host, renderer })
+    // #22: bubble fonts must be loaded before measuring; redraw once they are
+    const unsubBubbleEdit = useBubbleEditStore.subscribe(() => renderer.invalidate())
+    ensureFontsLoaded().then(
+      () => renderer.invalidate(),
+      () => {},
+    )
 
     return () => {
       detach()
+      unsubBubbleEdit()
       unsubProject()
       unsubEditor()
       ro.disconnect()

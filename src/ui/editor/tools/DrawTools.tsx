@@ -154,11 +154,11 @@ function FillOptions() {
   return (
     <div className="tools__group tools__options">
       <div className="tools__segmented" role="radiogroup" aria-label="Fill mode">
-        <button role="radio" aria-checked={!erasing} className={!erasing ? 'active' : ''} onClick={() => setTool('bucket')} data-testid="fill-mode-fill">
+        <button role="radio" aria-label="Paint fill" aria-checked={!erasing} className={!erasing ? 'active' : ''} onClick={() => setTool('bucket')} data-testid="fill-mode-fill">
           <IconBucket />
           <span className="label-wide">Paint</span>
         </button>
-        <button role="radio" aria-checked={erasing} className={erasing ? 'active' : ''} onClick={() => setTool('fill-eraser')} data-testid="fill-mode-erase">
+        <button role="radio" aria-label="Remove fill" aria-checked={erasing} className={erasing ? 'active' : ''} onClick={() => setTool('fill-eraser')} data-testid="fill-mode-erase">
           <IconFillErase />
           <span className="label-wide">Unfill</span>
         </button>

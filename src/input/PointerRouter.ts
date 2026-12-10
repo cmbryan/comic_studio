@@ -12,6 +12,9 @@
  *     - pan / frame drag: a second finger cancels it and starts a pinch;
  *     - pinch / consumed: extra fingers are tracked but do nothing.
  *  2. Space held / middle mouse → pan.
+ *  2b. Bubbles (#22, bubbleGestures.claimBubblePointer, both modes): drawn on top, so first refusal.
+ *     A claim may 'release' on move: the original pointerdown is then replayed with bubbles skipped
+ *     (strokes starting on an unselected bubble still draw).
  *  3. Plug-in GESTURE HANDLERS (gestureHandlers.ts, priority order): the first to return a session
  *     owns the pointer (bubbles, sketch placement, ...). They see `drawRole` (what step 5 would do).
  *  4. Layout Mode: handle of the selected frame → resize; frame → select + move (tap = select,
@@ -21,6 +24,8 @@
  *     switch active frame).
  * Independently, every touch feeds a TapGestureTracker: 2-finger tap = undo, 3-finger tap = redo
  * (Settings → tap gestures); the camera is restored to where the tap started.
+ * Sketch placement (#17, sketchPlacement.ts) runs BEFORE all of this as capture-phase listeners
+ * and swallows the pointers it owns while the active frame's sketch is unlocked.
  * Mouse wheel zooms about the cursor. A `pen` pointer marks the device as pen-capable (Pen Only auto).
  *
  * Frame drags and pans write stores directly (no React); the renderer redraws on rAF.
@@ -38,7 +43,9 @@ import './drawTools'
 import { cancelFrameDrag, createFrameDrag, finishFrameDrag, updateFrameDrag, type FrameDrag } from './frameGestures'
 import { gestureHandlers, type GestureContext, type GestureSession } from './gestureHandlers'
 import { canPinch, classifyDrawPointer, isPalm, isPenEraser, onPointerDuringStroke, tapSlop, TapGestureTracker, type DrawPointerRole } from './pointerPolicy'
+import { attachSketchPlacement } from './sketchPlacement'
 import { createToolContext, getTool, type DrawTool, type ToolContextHost } from './tools'
+import { bubbleHoverCursor, claimBubblePointer, type BubblePointerClaim } from './bubbleGestures' // #22 bubbles
 
 const DOUBLE_TAP_MS = 350
 const DOUBLE_TAP_DIST = 30
@@ -50,6 +57,8 @@ type Gesture =
   | { kind: 'frame'; pointerId: number; drag: FrameDrag; start: Point; moved: boolean; slop: number; frameId: string; t0: number }
   | { kind: 'tool'; pointerId: number; pointerType: string; startTime: number; tool: DrawTool; host: ToolContextHost }
   | { kind: 'session'; session: GestureSession; owned: Set<number> }
+  /** #22: pointer claimed by a bubble (src/input/bubbleGestures.ts); `down` replays on release. */
+  | { kind: 'bubble'; pointerId: number; claim: BubblePointerClaim; down: PointerEvent }
   /** Remaining pointers of a finished multi-touch gesture: ignored until all lift. */
   | { kind: 'consumed' }
 
@@ -93,6 +102,7 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
     gesture = { kind: 'none' }
     if (g.kind === 'frame') cancelFrameDrag(g.drag)
     if (g.kind === 'session') g.session.onCancel()
+    if (g.kind === 'bubble') g.claim.cancel() // #22
     if (g.kind === 'tool') {
       const ctx = createToolContext(g.host)
       if (ctx && e) g.tool.onPointerCancel(e, ctx)
@@ -182,7 +192,8 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
     } else ignore(e)
   }
 
-  function onPointerDown(e: PointerEvent): void {
+  /** `skipBubbles`: replay of a pointerdown a bubble claim released (#22); already tracked. */
+  function onPointerDown(e: PointerEvent, skipBubbles = false): void {
     rect = element.getBoundingClientRect()
     const pt = local(e)
     if (e.pointerType === 'pen') markPenSeen()
@@ -192,7 +203,9 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
       ignored.add(e.pointerId)
       return
     }
-    if (e.pointerType === 'touch') {
+    if (skipBubbles) {
+      // replay: tap tracker and pointer capture already set up
+    } else if (e.pointerType === 'touch') {
       if (!taps.active) tapStartCamera = cam()
       taps.down(e.pointerId, pt.x, pt.y, e.timeStamp, e.pointerType)
     } else taps.invalidate()
@@ -220,6 +233,13 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
       cancelCameraAnimation()
       startPan(e, pt, null)
       setCursor('grabbing')
+      return
+    }
+
+    // 2b. #22 bubbles: drawn on top, so they get first refusal (both modes)
+    const bubbleClaim = skipBubbles ? null : claimBubblePointer(e, pt)
+    if (bubbleClaim) {
+      gesture = { kind: 'bubble', pointerId: e.pointerId, claim: bubbleClaim, down: e }
       return
     }
 
@@ -336,6 +356,15 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
       case 'session':
         if (g.owned.has(e.pointerId)) g.session.onPointerMove(e)
         return
+      case 'bubble': {
+        // #22: on 'release' route the original pointerdown normally, then this move
+        if (e.pointerId !== g.pointerId) return
+        if (g.claim.move(e, pt) !== 'release') return
+        gesture = { kind: 'none' }
+        onPointerDown(g.down, true)
+        onPointerMove(e)
+        return
+      }
     }
   }
 
@@ -382,6 +411,12 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
         g.session.onPointerUp(e)
         if (g.owned.size === 0) gesture = pointers.size ? { kind: 'consumed' } : { kind: 'none' }
         break
+      case 'bubble': // #22
+        if (e.pointerId !== g.pointerId) break
+        gesture = { kind: 'none' }
+        taps.invalidate()
+        g.claim.up(e, pt)
+        break
     }
     if (gesture.kind === 'none') updateHoverCursor(e)
     finishTapSession(e, pt)
@@ -404,7 +439,7 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
     if (!pointers.has(e.pointerId)) return
     pointers.delete(e.pointerId)
     const g = gesture
-    if ((g.kind === 'pan' || g.kind === 'frame' || g.kind === 'tool') && g.pointerId === e.pointerId) cancelGestureInProgress(e)
+    if ((g.kind === 'pan' || g.kind === 'frame' || g.kind === 'tool' || g.kind === 'bubble') && g.pointerId === e.pointerId) cancelGestureInProgress(e)
     else if (g.kind === 'session' && g.owned.has(e.pointerId)) {
       cancelGestureInProgress(e)
       gesture = pointers.size ? { kind: 'consumed' } : { kind: 'none' }
@@ -441,6 +476,8 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
     const { mode, selectedFrameId, activeFrameId, tool } = useEditorStore.getState()
     if (!page) return setCursor('default')
     const pt = local(e)
+    const bubbleCursor = bubbleHoverCursor(pt) // #22
+    if (bubbleCursor) return setCursor(bubbleCursor)
     const camera = cam()
     const pagePt = screenToPage(camera, pt)
     for (const h of gestureHandlers()) {
@@ -498,6 +535,10 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
     rect = element.getBoundingClientRect()
   }
 
+  // --- hook: sketch placement (#17). Capture-phase listeners; claims pointers on the active frame while
+  // its sketch is unlocked, before this router sees them. ---
+  const detachSketchPlacement = attachSketchPlacement({ element })
+
   element.addEventListener('pointerdown', onPointerDown)
   element.addEventListener('pointermove', onPointerMove)
   element.addEventListener('pointerup', onPointerUp)
@@ -511,6 +552,7 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
 
   return () => {
     cancelGestureInProgress(null)
+    detachSketchPlacement()
     element.removeEventListener('pointerdown', onPointerDown)
     element.removeEventListener('pointermove', onPointerMove)
     element.removeEventListener('pointerup', onPointerUp)
