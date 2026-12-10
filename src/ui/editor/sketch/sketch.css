@@ -1,0 +1,76 @@
+/* Sketch controls (Draw Mode dock + placement bar). Tokens only: see ui/theme.css. */
+
+.sketch-controls { position: relative; display: flex; }
+
+.sketch-controls__toggle[aria-expanded='true'] { outline: 3px solid var(--accent); outline-offset: -3px; }
+.sketch-controls__toggle.is-placing { box-shadow: 0 0 0 3px var(--select) inset; }
+
+.sketch-panel {
+  position: absolute;
+  bottom: calc(100% + 18px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: normal;
+}
+
+.sketch-panel__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 8px;
+}
+.sketch-panel__grid button { justify-content: flex-start; min-height: 52px; font-weight: 600; }
+.sketch-panel__remove { color: var(--danger); }
+
+.sketch-panel__opacity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  color: var(--ink-dim);
+  font-weight: 600;
+}
+.sketch-panel__opacity input {
+  flex: 1;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--select);
+}
+
+/* Floating bar while placing (portaled into .stage). */
+.sketch-placebar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 8px 8px 16px;
+  background: var(--panel);
+  border: 2px solid var(--select);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+
+.sketch-placebar__hint {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  line-height: 1.2;
+}
+.sketch-placebar__hint strong { font-family: var(--font-display); font-weight: 400; font-size: 20px; letter-spacing: 0.04em; }
+.sketch-placebar__hint span { color: var(--ink-dim); font-size: 14px; }
+
+.sketch-placebar__buttons { display: flex; gap: 6px; }
+.sketch-placebar__lock { min-width: 104px; min-height: 52px; font-size: 17px; }
+
+@media (max-width: 900px) {
+  .sketch-placebar__hint span { display: none; }
+}
+@media (max-width: 760px) {
+  .sketch-placebar__hint { display: none; }
+}

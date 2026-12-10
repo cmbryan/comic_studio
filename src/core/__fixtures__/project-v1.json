@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "id": "fixtureproject01",
+  "title": "Robot Knight",
+  "createdAt": "2026-11-01T10:00:00.000Z",
+  "updatedAt": "2026-11-02T15:30:00.000Z",
+  "pageConfig": { "widthPx": 2480, "heightPx": 3508, "dpi": 300, "bleedPx": 38, "safeMarginPx": 75 },
+  "assets": {
+    "3f0a9c1e5b7d2468ace013579bdf2468ace013579bdf2468ace013579bdf2468": {
+      "id": "3f0a9c1e5b7d2468ace013579bdf2468ace013579bdf2468ace013579bdf2468",
+      "mime": "image/jpeg",
+      "widthPx": 1200,
+      "heightPx": 900
+    },
+    "b2c4d6e8f0a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3": {
+      "id": "b2c4d6e8f0a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3",
+      "mime": "image/png",
+      "widthPx": 2556,
+      "heightPx": 3584
+    }
+  },
+  "pages": [
+    {
+      "id": "page0000000000a1",
+      "layout": "single",
+      "background": { "type": "solid", "color": "#FFFFFF" },
+      "frames": [
+        {
+          "id": "frame000000000a1",
+          "bounds": { "x": 150, "y": 150, "width": 2180, "height": 1500 },
+          "border": { "visible": true, "color": "#000000", "widthPx": 8 },
+          "content": { "offsetX": -20, "offsetY": 10, "scale": 1.25 },
+          "sketch": {
+            "visible": true,
+            "opacity": 0.3,
+            "locked": false,
+            "assetId": "3f0a9c1e5b7d2468ace013579bdf2468ace013579bdf2468ace013579bdf2468",
+            "transform": { "x": 12, "y": -8, "scale": 1.5, "rotationDeg": -2.5 }
+          },
+          "fills": [
+            { "id": "fill00000000000a", "seed": { "x": 400.5, "y": 300 }, "color": "#4cc9f0" },
+            { "id": "fill00000000000b", "seed": { "x": 900, "y": 700 }, "color": "#d62828" }
+          ],
+          "inkStrokes": [
+            {
+              "id": "ink000000000000a",
+              "color": "#000000",
+              "sizePreset": "medium",
+              "points": [
+                { "x": 100, "y": 100, "pressure": 0.4 },
+                { "x": 120.25, "y": 110.5, "pressure": 0.6 },
+                { "x": 150, "y": 130, "pressure": 0.55 }
+              ],
+              "simulatedPressure": false
+            },
+            {
+              "id": "ink000000000000b",
+              "color": "#d7263d",
+              "sizePreset": "thick",
+              "points": [{ "x": 500, "y": 500, "pressure": 0.5 }],
+              "simulatedPressure": true
+            }
+          ]
+        },
+        {
+          "id": "frame000000000a2",
+          "bounds": { "x": -38, "y": 1700, "width": 2556, "height": 1846 },
+          "border": { "visible": false, "color": "#000000", "widthPx": 8 },
+          "content": { "offsetX": 0, "offsetY": 0, "scale": 1 },
+          "sketch": {
+            "visible": false,
+            "opacity": 0.3,
+            "locked": true,
+            "transform": { "x": 0, "y": 0, "scale": 1, "rotationDeg": 0 }
+          },
+          "fills": [],
+          "inkStrokes": []
+        }
+      ],
+      "bubbles": [
+        {
+          "id": "bubble0000000001",
+          "variant": "speech",
+          "text": "I am the Robot Knight!",
+          "sizePreset": "normal",
+          "width": 480,
+          "x": 300,
+          "y": 200,
+          "anchorFrameId": "frame000000000a1",
+          "tailTip": { "x": 420, "y": 520 }
+        },
+        {
+          "id": "bubble0000000002",
+          "variant": "caption",
+          "text": "Meanwhile...",
+          "sizePreset": "small",
+          "width": 600,
+          "x": 1240,
+          "y": 1720,
+          "anchorFrameId": null,
+          "tailTip": null
+        },
+        {
+          "id": "bubble0000000003",
+          "variant": "shout",
+          "text": "KA-BOOM!",
+          "sizePreset": "big",
+          "width": 700,
+          "x": 1800,
+          "y": 2600
+        }
+      ]
+    },
+    {
+      "id": "page0000000000a2",
+      "layout": "spread",
+      "background": {
+        "type": "image",
+        "color": "#FFFFFF",
+        "assetId": "b2c4d6e8f0a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3"
+      },
+      "frames": [],
+      "bubbles": [
+        {
+          "id": "bubble0000000004",
+          "variant": "thought",
+          "text": "hmm...",
+          "sizePreset": "normal",
+          "width": 480,
+          "x": 2480,
+          "y": 400,
+          "anchorFrameId": null,
+          "tailTip": { "x": 2400, "y": 900 }
+        }
+      ]
+    }
+  ]
+}

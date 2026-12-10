@@ -1,0 +1,15 @@
+.editor-backup__button { min-height: 52px; font-weight: 600; background: var(--panel-2); border: 2px solid var(--line); }
+
+.editor-backup__reminder {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 12px;
+  max-width: min(560px, calc(100vw - 24px));
+  z-index: 4;
+}
+.editor-backup__reminder:empty { display: none; }
+.editor-backup__reminder .backup-reminder { box-shadow: var(--shadow); }
+
+@media (max-width: 760px) {
+  .editor-backup__button span { display: none; }
+}

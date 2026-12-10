@@ -1,0 +1,113 @@
+/*
+ * Comic Studio design tokens. Dark "studio desk" chrome so the white page is the brightest
+ * thing on screen; one punchy yellow accent; chunky touch targets (min 48px) for a tablet + stylus.
+ * All UI components should use these variables rather than raw colors.
+ */
+@import '@fontsource/bangers/400.css';
+@import '@fontsource/comic-neue/400.css';
+@import '@fontsource/comic-neue/700.css';
+
+:root {
+  --desk: #1d1b2e;          /* app background behind the page */
+  --panel: #2a2740;         /* toolbars, sheets, dialogs */
+  --panel-2: #363250;       /* raised controls, hover */
+  --line: #4a4566;          /* hairlines on dark */
+  --ink: #f5f3ff;           /* primary text on dark */
+  --ink-dim: #b9b4d6;       /* secondary text on dark */
+  --accent: #ffd23f;        /* primary action, active tool */
+  --accent-ink: #1d1b2e;    /* text on accent */
+  --danger: #ff5a5f;
+  --ok: #4cd29a;
+  --select: #3ab4ff;        /* selection outlines and handles on canvas */
+
+  --radius: 14px;
+  --radius-sm: 10px;
+  --tap: 48px;              /* minimum touch target */
+  --gap: 10px;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+
+  --font-ui: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bangers', 'Comic Neue', system-ui, sans-serif;
+  --font-comic: 'Comic Neue', system-ui, sans-serif;
+
+  font: 16px/1.4 var(--font-ui);
+  color: var(--ink);
+  background: var(--desk);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body, #root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body { user-select: none; -webkit-user-select: none; }
+
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.04em; margin: 0; }
+
+button {
+  font: inherit;
+  color: inherit;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  cursor: pointer;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+button:hover { filter: brightness(1.12); }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.4; cursor: default; filter: none; transform: none; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+button.danger { background: var(--danger); color: #fff; font-weight: 700; }
+button.ghost { background: transparent; }
+button[aria-pressed='true'], button.active { background: var(--accent); color: var(--accent-ink); }
+
+input, select, textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--desk);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-sm);
+  min-height: var(--tap);
+  padding: 0 12px;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+
+/* Shared dialog style (use <dialog className="sheet">) */
+dialog.sheet {
+  background: var(--panel);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 24px;
+  max-width: min(560px, 92vw);
+}
+dialog.sheet::backdrop { background: rgba(10, 8, 20, 0.6); }
+
+/* Color swatch button used by ink/fill/background palettes */
+.swatch {
+  min-width: 40px;
+  min-height: 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid var(--line);
+}
+.swatch[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--desk) inset; }

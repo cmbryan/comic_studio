@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Fill harness (dev only)</title>
+    <style>
+      body { margin: 0; padding: 8px; background: #888; font: 13px sans-serif; color: #fff; }
+      canvas { display: block; margin: 0 8px 8px 0; background: #fff; }
+      .row { display: flex; align-items: flex-start; }
+    </style>
+  </head>
+  <body>
+    <div id="status">computing…</div>
+    <div class="row">
+      <div><div>zoomed (2 css px / page unit)</div><canvas id="zoom"></canvas></div>
+      <div><div>screen density (0.4 css px / page unit)</div><canvas id="screen"></canvas></div>
+    </div>
+    <script type="module" src="./fill.ts"></script>
+  </body>
+</html>

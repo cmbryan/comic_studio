@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 0,
+  "id": "legacyproject001",
+  "name": "Old Comic",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-02T00:00:00.000Z",
+  "pageConfig": { "widthPx": 2400, "heightPx": 2400, "dpi": 300, "bleedPx": 38 },
+  "assets": {},
+  "pages": [
+    {
+      "id": "legacypage000001",
+      "layout": "single",
+      "background": { "type": "solid", "color": "#FFFFFF" },
+      "frames": [],
+      "bubbles": []
+    }
+  ]
+}
