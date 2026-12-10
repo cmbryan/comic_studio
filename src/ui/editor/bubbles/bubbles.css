@@ -1,0 +1,86 @@
+/* Bubble chrome (#22): add menu, selected-bubble bar, text-edit overlay. Tokens only. */
+
+/* ---------- add menu ---------- */
+
+.addbubble { position: relative; display: flex; flex-direction: column; }
+
+.addbubble__dockbtn { gap: 6px; font-weight: 600; }
+
+.addbubble__popover { position: absolute; }
+.addbubble--rail .addbubble__popover { top: -6px; left: calc(100% + 16px); }
+.addbubble--dock .addbubble__popover { bottom: calc(100% + 18px); right: -8px; }
+
+.addbubble__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 92px);
+  gap: 8px;
+}
+.addbubble__item {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 92px;
+  padding: 8px 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.addbubble__item svg { color: var(--ink); }
+.addbubble__item:hover { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+/* ---------- selected bubble bar ---------- */
+
+.bubblebar {
+  position: absolute;
+  top: 12px;
+  left: calc(50% + var(--inset-left) / 2 - var(--inset-right) / 2);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  z-index: 2;
+  white-space: nowrap;
+}
+.bubblebar__group {
+  display: flex;
+  gap: 4px;
+  padding-right: 10px;
+  border-right: 1px solid var(--line);
+}
+.bubblebar__size { font-family: var(--font-comic); font-weight: 700; line-height: 1; }
+.bubblebar__delete { color: var(--danger); }
+
+/* ---------- text editing ---------- */
+
+.stage textarea.bubble-edit {
+  position: absolute;
+  z-index: 4;
+  box-sizing: content-box;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 4px;
+  outline: 3px solid var(--select);
+  outline-offset: 6px;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  resize: none;
+  caret-color: var(--select);
+}
+.stage textarea.bubble-edit:focus { border: 0; outline: 3px solid var(--select); }
+
+.bubble-edit__done {
+  position: absolute;
+  z-index: 4;
+  transform: translateX(-50%);
+  min-width: 112px;
+  min-height: 52px;
+  font-size: 18px;
+  box-shadow: var(--shadow);
+}

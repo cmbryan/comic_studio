@@ -4,6 +4,7 @@ import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { IconBack, IconFullPage, IconNext } from './icons'
 import { SketchControls } from './sketch/SketchControls'
+import { AddBubbleButton } from './bubbles/AddBubbleButton' // #22
 
 export function DrawDock() {
   const activeId = useEditorStore((s) => s.activeFrameId)
@@ -42,6 +43,7 @@ export function DrawDock() {
         Tools themselves register via registerTool() in src/input/tools.ts.
       */}
       <div className="drawdock__tools" data-slot="draw-tools" />
+      <AddBubbleButton placement="dock" /> {/* #22 */}
     </div>
   )
 }

@@ -27,6 +27,7 @@ import { cancelFrameDrag, createFrameDrag, finishFrameDrag, updateFrameDrag, typ
 import { canPinch, classifyDrawPointer, secondPointerCancelsTool, tapSlop } from './pointerPolicy'
 import { attachSketchPlacement } from './sketchPlacement'
 import { createToolContext, getTool, type DrawTool, type ToolContextHost } from './tools'
+import { bubbleHoverCursor, claimBubblePointer, type BubblePointerClaim } from './bubbleGestures' // #22 bubbles
 
 const DOUBLE_TAP_MS = 350
 const DOUBLE_TAP_DIST = 30
@@ -37,6 +38,8 @@ type Gesture =
   | { kind: 'pan'; pointerId: number; last: Point; start: Point; moved: boolean; slop: number; t0: number; tapFrameId: string | null }
   | { kind: 'frame'; pointerId: number; drag: FrameDrag; start: Point; moved: boolean; slop: number; frameId: string; t0: number }
   | { kind: 'tool'; pointerId: number; pointerType: string; tool: DrawTool; host: ToolContextHost }
+  /** #22: pointer claimed by a bubble (src/input/bubbleGestures.ts); `down` replays on release. */
+  | { kind: 'bubble'; pointerId: number; claim: BubblePointerClaim; down: PointerEvent }
   /** Remaining pointers of a finished multi-touch gesture: ignored until all lift. */
   | { kind: 'consumed' }
 
@@ -72,6 +75,7 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
   function cancelGestureInProgress(e: PointerEvent): void {
     const g = gesture
     if (g.kind === 'frame') cancelFrameDrag(g.drag)
+    if (g.kind === 'bubble') g.claim.cancel() // #22
     if (g.kind === 'tool') {
       const ctx = createToolContext(g.host)
       if (ctx) g.tool.onPointerCancel(e, ctx)
@@ -100,7 +104,7 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
 
   // --- pointer events -------------------------------------------------------------------------------
 
-  function onPointerDown(e: PointerEvent): void {
+  function onPointerDown(e: PointerEvent, skipBubbles = false): void {
     rect = element.getBoundingClientRect()
     const pt = local(e)
     pointers.set(e.pointerId, { pt, e })
@@ -133,6 +137,14 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
       setCursor('grabbing')
       return
     }
+
+    // --- #22 bubbles: drawn on top, so they get first refusal (both modes) -----------------------
+    const bubbleClaim = skipBubbles ? null : claimBubblePointer(e, pt)
+    if (bubbleClaim) {
+      gesture = { kind: 'bubble', pointerId: e.pointerId, claim: bubbleClaim, down: e }
+      return
+    }
+    // --- end #22 ---------------------------------------------------------------------------------
 
     const camera = cam()
     const pagePt = screenToPage(camera, pt)
@@ -215,6 +227,15 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
         if (ctx) g.tool.onPointerMove(e, ctx)
         return
       }
+      case 'bubble': {
+        // #22: on 'release' route the original pointerdown normally, then this move
+        if (e.pointerId !== g.pointerId) return
+        if (g.claim.move(e, pt) !== 'release') return
+        gesture = { kind: 'none' }
+        onPointerDown(g.down, true)
+        onPointerMove(e)
+        return
+      }
     }
   }
 
@@ -249,6 +270,11 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
         else renderer.clearPreview()
         break
       }
+      case 'bubble': // #22
+        if (e.pointerId !== g.pointerId) break
+        gesture = { kind: 'none' }
+        g.claim.up(e, pt)
+        break
     }
     if (gesture.kind === 'none') updateHoverCursor(e)
   }
@@ -257,7 +283,7 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
     if (!pointers.has(e.pointerId)) return
     pointers.delete(e.pointerId)
     const g = gesture
-    if ((g.kind === 'pan' || g.kind === 'frame' || g.kind === 'tool') && g.pointerId === e.pointerId) cancelGestureInProgress(e)
+    if ((g.kind === 'pan' || g.kind === 'frame' || g.kind === 'tool' || g.kind === 'bubble') && g.pointerId === e.pointerId) cancelGestureInProgress(e)
     else if (g.kind === 'pinch' && g.ids.includes(e.pointerId)) gesture = pointers.size ? { kind: 'consumed' } : { kind: 'none' }
     else if (g.kind === 'consumed' && pointers.size === 0) gesture = { kind: 'none' }
   }
@@ -291,6 +317,8 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
     const { mode, selectedFrameId, activeFrameId, tool } = useEditorStore.getState()
     if (!page) return setCursor('default')
     const pt = local(e)
+    const bubbleCursor = bubbleHoverCursor(pt) // #22
+    if (bubbleCursor) return setCursor(bubbleCursor)
     const camera = cam()
     const pagePt = screenToPage(camera, pt)
     if (mode === 'layout') {
@@ -360,6 +388,7 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
   return () => {
     if (gesture.kind === 'frame') cancelFrameDrag(gesture.drag)
     detachSketchPlacement()
+    if (gesture.kind === 'bubble') gesture.claim.cancel() // #22
     element.removeEventListener('pointerdown', onPointerDown)
     element.removeEventListener('pointermove', onPointerMove)
     element.removeEventListener('pointerup', onPointerUp)
