@@ -4,7 +4,9 @@
  * Handle geometry is shared with input hit-testing so visuals and touch targets agree.
  */
 import { HANDLES, handlePoint, isCorner, pageToScreen, type Camera, type Handle } from '../core/geometry'
-import type { Point, Rect } from '../core/schema'
+import { bubbleBodyRect, bubbleHandles } from '../core/bubbles/hitTest'
+import type { BubbleLayout } from '../core/bubbles/layout'
+import type { BubbleElement, ComicPage, Point, Rect } from '../core/schema'
 import type { SnapGuides } from '../core/snapping'
 
 /** Touch target radius for handles in CSS px (48px target, matches --tap). */
@@ -118,6 +120,59 @@ export function drawSnapGuides(ctx: CanvasRenderingContext2D, guides: SnapGuides
     ctx.moveTo(0, sy)
     ctx.lineTo(viewport.width, sy)
   }
+  ctx.stroke()
+  ctx.restore()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bubble selection (#22): dashed body outline, width handle (right edge), tail handle (tip).
+// Handle positions come from core/bubbles bubbleHandles, the same source input hit-tests against.
+// ---------------------------------------------------------------------------------------------
+
+const BUBBLE_TAIL_HANDLE_R = 11
+const BUBBLE_WIDTH_HANDLE = { w: 12, h: 30 }
+
+/** Selected bubble chrome. ctx transform must be CSS px → device (scale by DPR only). */
+export function drawBubbleSelection(
+  ctx: CanvasRenderingContext2D,
+  page: ComicPage,
+  bubble: BubbleElement,
+  layout: BubbleLayout,
+  camera: Camera,
+  colors: OverlayColors,
+): void {
+  const body = bubbleBodyRect(page, bubble, layout)
+  const r = screenRect(body, camera)
+  const h = bubbleHandles(page, bubble, layout)
+  const pad = 6
+  ctx.save()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = colors.select
+  ctx.setLineDash([7, 5])
+  ctx.beginPath()
+  ctx.roundRect(r.x - pad, r.y - pad, r.width + pad * 2, r.height + pad * 2, 10)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  if (h.tail) {
+    const t = pageToScreen(camera, h.tail)
+    ctx.beginPath()
+    ctx.arc(t.x, t.y, BUBBLE_TAIL_HANDLE_R, 0, Math.PI * 2)
+    ctx.fillStyle = colors.accent
+    ctx.fill()
+    ctx.lineWidth = 3
+    ctx.strokeStyle = colors.select
+    ctx.stroke()
+  }
+
+  const w = pageToScreen(camera, h.width)
+  const { w: hw, h: hh } = BUBBLE_WIDTH_HANDLE
+  ctx.beginPath()
+  ctx.roundRect(w.x - hw / 2, w.y - hh / 2, hw, hh, hw / 2)
+  ctx.fillStyle = '#ffffff'
+  ctx.fill()
+  ctx.lineWidth = 3
+  ctx.strokeStyle = colors.select
   ctx.stroke()
   ctx.restore()
 }

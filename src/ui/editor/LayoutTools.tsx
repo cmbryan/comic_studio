@@ -20,6 +20,7 @@ import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { IconBackward, IconCopy, IconFocus, IconForward, IconFrame, IconImage, IconMagnet, IconPaint, IconTemplates, IconTrash } from './icons'
 import { Popover } from './Popover'
+import { AddBubbleButton } from './bubbles/AddBubbleButton' // #22
 
 function useCurrentPage(): ComicPage | undefined {
   const pageId = useEditorStore((s) => s.currentPageId)
@@ -38,6 +39,7 @@ export function LayoutRail() {
         <IconFrame />
         <span>Frame</span>
       </button>
+      <AddBubbleButton placement="rail" /> {/* #22 */}
       <button className="rail__btn" aria-expanded={menu === 'templates'} data-popover-anchor onClick={() => toggle('templates')}>
         <IconTemplates />
         <span>Layouts</span>

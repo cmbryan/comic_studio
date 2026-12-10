@@ -11,6 +11,7 @@ import { openProjectInEditor } from '../store/actions'
 import { CHROME_INSETS } from '../store/camera'
 import { resetEditorStore, useEditorStore } from '../store/editorStore'
 import { loadProjectIntoStore } from '../store/projectStore'
+import { BubbleLayer } from './bubbles/BubbleLayer' // #22
 import { DrawDock } from './DrawDock'
 import { EditorCanvas } from './EditorCanvas'
 import { FrameBar, LayoutRail } from './LayoutTools'
@@ -101,6 +102,7 @@ function EditorView() {
       <TopBar />
       <div className="stage">
         <EditorCanvas />
+        <BubbleLayer /> {/* #22 */}
         {mode === 'layout' ? (
           <>
             <LayoutRail />
