@@ -297,7 +297,7 @@ test.describe('editor', () => {
     await page.mouse.move(p.x + 80, p.y + 40, { steps: 8 })
     await page.mouse.up()
     expect((await editor(page)).camera).toEqual(cam)
-    expect(await pastCount(page)).toBe(steps) // placeholder tool commits nothing
+    expect(await pastCount(page)).toBe(steps + 1) // default ink tool: one stroke = one undo step
   })
 
   test('autosave: edits survive leaving and reopening the project', async ({ page }) => {

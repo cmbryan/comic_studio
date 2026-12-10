@@ -58,7 +58,7 @@ export const INITIAL_EDITOR_STATE: EditorState = {
   camera: { scale: 0.2, x: 0, y: 0 },
   viewport: { width: 1, height: 1 },
   cameraAnimating: false,
-  tool: 'placeholder',
+  tool: 'ink',
   toolOptions: {
     inkColor: DEFAULT_INK_COLOR,
     inkSize: 'medium',

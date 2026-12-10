@@ -129,4 +129,21 @@ describe('fill raster cache', () => {
     expect(c.getFillRaster(f0, 0.5)).toBeUndefined()
     expect(w.queue).toHaveLength(1)
   })
+
+  it('peekFillRaster serves the latest raster without scheduling or invalidating', () => {
+    const w = fakeWorker()
+    const c = createFillRasterCache(() => w)
+    const f0 = frameWithFill()
+    expect(c.peekFillRaster(f0)).toBeUndefined()
+    expect(w.queue).toHaveLength(0)
+    c.getFillRaster(f0, 0.5)
+    w.flush()
+    const changed = { ...f0, fills: [...f0.fills, fillAt({ x: 10, y: 10 }, '#00ff00')], bounds: { ...f0.bounds, x: 300 } }
+    const peeked = c.peekFillRaster(changed)
+    expect(peeked).toBeDefined()
+    expect(peeked!.pageRect.x).toBe(300) // placed for the current frame position
+    expect(w.queue).toHaveLength(0) // stale, but no recompute requested
+    expect(c.getFillRaster(f0, 0.5)).toBeDefined() // screen cache entry still fresh for f0
+    expect(w.queue).toHaveLength(0)
+  })
 })

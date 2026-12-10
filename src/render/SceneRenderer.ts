@@ -39,6 +39,7 @@ export class SceneRenderer {
   private dpr = 1
   private readonly colors: OverlayColors
   private readonly unsubs: Array<() => void> = []
+  private clearPreviewPending = false
 
   constructor(scene: HTMLCanvasElement, preview: HTMLCanvasElement, getState: () => SceneState) {
     this.scene = scene
@@ -89,6 +90,10 @@ export class SceneRenderer {
     const dpr = this.dpr
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, this.scene.width, this.scene.height)
+    if (this.clearPreviewPending) {
+      this.clearPreviewPending = false
+      this.clearPreview()
+    }
     if (!project || !page) return
 
     // page shadow (cheap offset rect instead of a blur)
@@ -124,6 +129,15 @@ export class SceneRenderer {
   clearPreview(): void {
     this.previewCtx.setTransform(1, 0, 0, 1, 0, 0)
     this.previewCtx.clearRect(0, 0, this.preview.width, this.preview.height)
+  }
+
+  /**
+   * Clear the preview in the same frame as the next scene redraw (tools call this after committing,
+   * so the committed stroke replaces its preview without a blank frame).
+   */
+  clearPreviewAfterRender(): void {
+    this.clearPreviewPending = true
+    this.invalidate()
   }
 
   destroy(): void {
