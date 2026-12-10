@@ -13,7 +13,7 @@ const CORE_FORBIDDEN_GLOBALS = [
 ].map((name) => ({ name, message: 'src/core must stay pure TS: no DOM/canvas/browser globals.' }))
 
 export default tseslint.config(
-  { ignores: ['dist', 'dev-dist', 'node_modules', 'playwright-report', 'test-results'] },
+  { ignores: ['.claude', 'dist', 'dev-dist', 'node_modules', 'playwright-report', 'test-results'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
