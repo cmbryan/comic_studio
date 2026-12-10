@@ -84,12 +84,30 @@ export function useAutosave(): void {
     const unsub = useProjectStore.subscribe((s, prev) => {
       if (s.project !== prev.project && s.project !== lastSaved) schedule()
     })
+    /** Render a throttled-but-pending cover now (leaving the page would otherwise drop it). */
+    const flushCover = () => {
+      if (coverTimer === undefined) return
+      clearTimeout(coverTimer)
+      const p = useProjectStore.getState().project
+      if (p) void saveCover(p)
+    }
     const onHidden = () => {
-      if (document.visibilityState === 'hidden') void flush()
+      if (document.visibilityState !== 'hidden') return
+      void flush()
+      flushCover()
     }
     document.addEventListener('visibilitychange', onHidden)
-    const onPageHide = () => void flush()
+    const onPageHide = () => {
+      void flush()
+      flushCover()
+    }
     window.addEventListener('pagehide', onPageHide)
+    // Refresh the cover once per editor session (catches covers lost to a reload or crash);
+    // delayed so fonts and background images are ready.
+    coverTimer = window.setTimeout(() => {
+      const p = useProjectStore.getState().project
+      if (p) void saveCover(p)
+    }, 2000)
 
     return () => {
       unsub()
@@ -97,11 +115,7 @@ export function useAutosave(): void {
       window.removeEventListener('pagehide', onPageHide)
       if (activeFlush === flush) activeFlush = null
       void flush()
-      if (coverTimer !== undefined) {
-        clearTimeout(coverTimer)
-        const p = useProjectStore.getState().project
-        if (p) void saveCover(p)
-      }
+      flushCover()
     }
   }, [])
 }

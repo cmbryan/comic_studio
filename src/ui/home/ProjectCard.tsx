@@ -1,12 +1,21 @@
 import { useEffect, useState } from 'react'
 import { needsBackupReminder } from '../../storage/backup'
-import { getCoverThumbnail, type ProjectSummary } from '../../storage/index'
+import { COVER_UPDATED_EVENT, getCoverThumbnail, type ProjectSummary } from '../../storage/index'
 import { BackupButton } from '../backup/BackupButton'
 import { formatEdited, pageCountLabel } from './format'
 import { CopyIcon, TrashIcon } from './icons'
 
 function useCoverUrl(projectId: string, updatedAt: string): string | undefined {
   const [url, setUrl] = useState<string>()
+  // The editor stores the cover asynchronously (possibly after we mount): reload when it lands.
+  const [version, setVersion] = useState(0)
+  useEffect(() => {
+    const onUpdated = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === projectId) setVersion((v) => v + 1)
+    }
+    window.addEventListener(COVER_UPDATED_EVENT, onUpdated)
+    return () => window.removeEventListener(COVER_UPDATED_EVENT, onUpdated)
+  }, [projectId])
   useEffect(() => {
     let live = true
     let objectUrl: string | undefined
@@ -19,7 +28,7 @@ function useCoverUrl(projectId: string, updatedAt: string): string | undefined {
       live = false
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [projectId, updatedAt])
+  }, [projectId, updatedAt, version])
   return url
 }
 

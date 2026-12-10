@@ -162,9 +162,13 @@ export async function getAsset(id: string): Promise<Blob | undefined> {
 }
 
 /** Cover thumbnail (first page render) shown on the home screen. */
+/** Event (on globalThis, detail = project id) fired after a cover thumbnail is stored. */
+export const COVER_UPDATED_EVENT = 'comic-studio:cover-updated'
+
 export async function saveCoverThumbnail(projectId: string, blob: Blob): Promise<void> {
   const data = await blob.arrayBuffer()
   await (await getDb()).put('thumbnails', { projectId, type: blob.type || 'image/png', data })
+  globalThis.dispatchEvent?.(new CustomEvent(COVER_UPDATED_EVENT, { detail: projectId }))
 }
 
 export async function getCoverThumbnail(projectId: string): Promise<Blob | undefined> {
