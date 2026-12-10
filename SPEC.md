@@ -22,9 +22,9 @@ A distraction-free, opinionated comic creation tool for an 11-year-old creator m
 
 ### 2.2 Hosting
 
-- GitHub Pages at `<user>.github.io/comic-studio/`, deployed from CI on `main`.
+- GitHub Pages at `cmbryan.github.io/comic_studio/`, deployed from CI on `main`.
 - The origin is shared with the account's other Pages sites, so:
-  - Service worker scope: `/comic-studio/`.
+  - Vite `base` and service worker scope: `/comic_studio/`.
   - IndexedDB database name: `comic-studio`. localStorage keys prefixed `comic-studio:`.
 - Offline-capable after install (precached app shell + fonts).
 
