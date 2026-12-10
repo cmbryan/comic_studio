@@ -2,179 +2,350 @@
 
 ## 1. Product Overview & Design Philosophy
 
-A distraction-free, opinionated comic creation tool designed for an 11-year-old creator transitioning from paper pencil sketches to finished, colored, lettered print pages.
+A distraction-free, opinionated comic creation tool for an 11-year-old creator moving from paper pencil sketches to finished, colored, lettered, print-shop-ready pages.
 
-**Core Workflow:** Import Paper Sketch → Trace Digital Ink → Flat Color Fill → Place Speech Bubbles → Arrange Frames → Export Print-Ready Pages.
+**Core Workflow:** Scan Paper Sketch → Import into Frame → Trace Digital Ink → Flat Color Fill → Place Speech Bubbles → Arrange Frames → Export Print-Ready Pages.
 
-**UX Principle:** Zero complex menus, blending modes, or layer trees. Every tool is concrete, forgiving (instant undo, gap-tolerant fill), and tailored for touch/stylus and mouse input.
+**UX Principles:**
 
-## 2. Architecture: Cross-Platform Portability (Web-First, Android-Ready)
+- Zero complex menus, blending modes, or layer trees. Every tool is concrete and forgiving (instant undo, gap-tolerant fill).
+- Built for touch + stylus first, mouse second.
+- Never lose work: auto-save, persistent storage, backup reminders.
 
-To allow a future native Android client (e.g., Kotlin + Jetpack Compose + Android Canvas) to share projects seamlessly without rewriting business logic or migration scripts:
+## 2. Platform & Architecture
 
-- **Pure JSON Document Schema (Project):** All project state, page layouts, frame geometry, vector ink strokes, and speech bubbles live in a platform-agnostic JSON format (`.comic.json` or zipped `.comic` bundle containing `project.json` + binary PNG assets).
-- **Normalized Frame-Local Coordinates:** All artwork inside a frame (sketch image transform, ink strokes, color fills) is stored in normalized frame coordinates (`[0.0 .. 1.0]` relative to the frame's canonical aspect ratio or virtual internal pixel space, e.g., 1000 x 1000 logical units).
-  - *Why this matters:* Resizing a frame on a page scales its contents automatically without mutating stroke data, and both HTML5 Canvas and Android Canvas render identical output using a simple affine scale/translate matrix.
-- **Decoupled Core Engine (`packages/core`):** Keep data models, coordinate math (page-to-screen, screen-to-frame, zoom-to-frame bounding boxes), undo/redo command history, and serialization in pure TypeScript modules with zero DOM or React imports.
-- Keep rendering (`CanvasRenderer`), input handling (`PointerController`), and UI (React) in a separate presentation layer (`packages/web`).
+### 2.1 Target
 
-## 3. Core Data Model (TypeScript Schema)
+- **Platform:** Installable web app (PWA) only. No native client is planned.
+- **Reference device:** Generic ~2-year-old A4-size Android tablet, Chrome. Assume 4–6 GB RAM, weak GPU, possibly passive (capacitive) stylus only. All performance targets (§8) are measured on this device.
+- **Secondary:** Desktop Chrome (development, mouse use).
+
+### 2.2 Hosting
+
+- GitHub Pages at `<user>.github.io/comic-studio/`, deployed from CI on `main`.
+- The origin is shared with the account's other Pages sites, so:
+  - Service worker scope: `/comic-studio/`.
+  - IndexedDB database name: `comic-studio`. localStorage keys prefixed `comic-studio:`.
+- Offline-capable after install (precached app shell + fonts).
+
+### 2.3 Code Structure
+
+Single Vite + React + TypeScript app:
+
+```
+src/
+  core/      # Pure TS: schema, migrations, geometry, commands, flood fill, image clean-up, serialization
+  workers/   # Web Workers (fill, rasterization, export); import from core/
+  render/    # CanvasRenderer, scene drawing
+  input/     # PointerController, gesture recognition
+  ui/        # React components
+  storage/   # IndexedDB, .comic zip import/export
+```
+
+- `src/core/` must not import DOM, React, canvas, or anything outside `core/`. Enforced with ESLint `no-restricted-imports` / `no-restricted-globals`.
+- `core/` is unit-tested with Vitest (geometry, fill, schema, migrations).
+
+## 3. Coordinate Systems
+
+| Space | Units | Origin | Used for |
+|---|---|---|---|
+| **Page** | Pixels at project DPI (300) | Top-left of **trim** box; bleed area has negative coords / coords > trim size | Frame bounds, bubbles, guides |
+| **Frame content** | Page px at scale 1.0 | Frame's content origin | Ink strokes, fill actions, sketch transform, anchored tail tips |
+| **Screen** | CSS px | Viewport top-left | Input, camera |
+
+**Content → page mapping** for a frame:
+
+```
+page = (bounds.x + content.offsetX, bounds.y + content.offsetY) + content.scale * c
+```
+
+The *content origin* on the page is `(bounds.x + offsetX, bounds.y + offsetY)`.
+
+**Frame resize behavior:**
+
+- **Move frame:** `bounds.x/y` change; content moves with it (offset unchanged).
+- **Corner handle (uniform scale):** Aspect ratio locked. Scales bounds about the opposite corner by factor `k`; `content.scale *= k`, `offset *= k`. Artwork scales with the frame.
+- **Edge handle (crop/reveal):** Changes one side of bounds only. Offset is adjusted so the content origin stays fixed on the page; artwork does not move or scale, it is cropped or revealed.
+
+## 4. Data Model (TypeScript Schema)
 
 ```typescript
 export interface ComicProject {
   schemaVersion: 1;
   id: string;
   title: string;
-  createdAt: string;
+  createdAt: string;           // ISO 8601
   updatedAt: string;
-  /** Default single-page physical/pixel dimensions (e.g., A4 @ 300 DPI: 2480 x 3508) */
   pageConfig: {
+    /** TRIM size of a single page, in px at dpi */
     widthPx: number;
     heightPx: number;
-    dpi: number;
-    bleedPx: number;
+    dpi: number;               // default 300
+    bleedPx: number;           // default 0.125in = 38px @ 300dpi
+    safeMarginPx: number;      // default 0.25in inside trim; guide only
   };
+  /** Asset registry. Binary data stored separately (IndexedDB / zip /assets/) */
+  assets: Record<string, AssetMeta>;
+  /** Array order = page order */
   pages: ComicPage[];
+}
+
+export interface AssetMeta {
+  id: string;                  // content hash (SHA-256 hex)
+  mime: 'image/jpeg' | 'image/png';
+  widthPx: number;
+  heightPx: number;
 }
 
 export type PageLayoutType = 'single' | 'spread';
 
 export interface ComicPage {
   id: string;
-  order: number;
-  layout: PageLayoutType; // 'spread' renders at widthPx * 2, heightPx
+  /** 'spread' trim = (widthPx * 2) x heightPx; gutter fold at x = widthPx */
+  layout: PageLayoutType;
   background: {
     type: 'solid' | 'image';
-    color: string;        // Default '#FFFFFF'
-    assetId?: string;     // Reference to bundled image asset
+    color: string;             // default '#FFFFFF'
+    assetId?: string;          // image covers trim + bleed
   };
-  /** Ordered back-to-front */
+  /** Array order = back-to-front */
   frames: ComicFrame[];
-  /** Page-level elements (e.g., page numbers, floating SFX, bubbles detached from frames) */
-  overlayElements: BubbleElement[];
+  /** All bubbles live at page level */
+  bubbles: BubbleElement[];
 }
 
 export interface ComicFrame {
   id: string;
-  zIndex: number;
-  /** Geometry in Page Pixel Coordinates */
-  bounds: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  };
-  border: {
+  /** Page coords. May extend into bleed for full-bleed panels. Rectangular only. */
+  bounds: { x: number; y: number; width: number; height: number };
+  border: { visible: boolean; color: string; widthPx: number };
+  /** Maps frame content space to page space (see §3) */
+  content: { offsetX: number; offsetY: number; scale: number };
+  /** Layer 1 (bottom): reference sketch. Never exported. Never a fill boundary. */
+  sketch: {
     visible: boolean;
-    color: string;
-    widthPx: number;
-  };
-  /** Logical internal resolution for raster color layer & normalized stroke mapping */
-  internalResolution: {
-    width: number;  // e.g., 1200
-    height: number; // proportional to initial bounds aspect ratio
-  };
-  /** Layer 1 (Bottom): Locked, dimmed blue-tinted reference photo */
-  sketchLayer: {
-    visible: boolean;
-    opacity: number; // Default 0.30
-    assetId?: string;
+    opacity: number;           // default 0.30
+    locked: boolean;
+    assetId?: string;          // cleaned, grayscale JPEG
+    /** Content coords: image top-left position, uniform scale (content units per image px), rotation about image center */
     transform: { x: number; y: number; scale: number; rotationDeg: number };
   };
-  /** Layer 2 (Middle): Flat colors, clipped strictly to frame bounds */
-  colorLayer: {
-    /** PNG data URL or asset reference stored at internalResolution */
-    rasterAssetId?: string;
-  };
-  /** Layer 3 (Top): Vector ink strokes, clipped strictly to frame bounds */
+  /** Layer 2: flat color. Source of truth = ordered fill actions; rendered via cached raster. */
+  fills: FillAction[];
+  /** Layer 3 (top, clipped): vector ink */
   inkStrokes: InkStroke[];
-  /** Layer 4 (Overflow): Elements anchored to frame that can spill OUTSIDE frame bounds */
-  overflowElements: BubbleElement[];
+}
+
+export interface FillAction {
+  id: string;
+  /** Seed point in frame content coords */
+  seed: { x: number; y: number };
+  color: string;
 }
 
 export interface InkStroke {
   id: string;
-  color: string; // Default '#000000'
+  color: string;               // from ink palette; default '#000000'
   sizePreset: 'fine' | 'medium' | 'thick';
-  /** Points in normalized frame coordinates [0..1] + pressure [0..1] */
+  /** Content coords + pressure [0..1]. simulatedPressure = true if input lacked real pressure. */
   points: Array<{ x: number; y: number; pressure: number }>;
+  simulatedPressure: boolean;
 }
 
 export interface BubbleElement {
   id: string;
   variant: 'speech' | 'thought' | 'shout' | 'caption';
   text: string;
-  fontSize: number;
-  /** Center/origin in Page Coordinates (or Frame-relative coordinates if inside overflowElements) */
+  sizePreset: 'small' | 'normal' | 'big';
+  /** Wrap width in page px (user-resizable). Height derived from text at render time. */
+  width: number;
+  /**
+   * Bubble center.
+   * - Unanchored: page coords.
+   * - Anchored: offset in page px from the anchor frame's content origin.
+   */
   x: number;
   y: number;
-  width: number;
-  height: number;
-  /** Tail tip position relative to bubble center; null for 'caption' */
-  tailTip?: { dx: number; dy: number } | null;
+  /** Frame this bubble follows when the frame moves. Bubble does not scale with frame. */
+  anchorFrameId?: string | null;
+  /**
+   * Tail tip; null for 'caption'.
+   * - Unanchored: page coords.
+   * - Anchored: frame content coords (follows the art when the frame scales).
+   */
+  tailTip?: { x: number; y: number } | null;
 }
 ```
 
-## 4. Functional Requirements
+**Schema rules:**
 
-### 4.1 Multi-Page & Spread Management
+- `schemaVersion` bumps require a migration function in `core/migrations`, tested against fixture files.
+- Deleting a frame converts its anchored bubbles to unanchored (page coords computed from current position).
+- A bubble is anchored automatically when created or dropped with its center inside a frame; dropping outside all frames unanchors it.
 
-- **Configurable Project Page Size:** On project creation, choose presets (A4 Portrait, US Comic 6.625" x 10.25", Square Zine) or custom width/height + DPI (default 300 DPI).
-- **Page Strip / Navigator:** Thumbnail bar at the bottom or side showing all pages in order.
-- **Add Page:** Button to insert a new Single Page (1x width) or Double Spread (2x width, rendered with a subtle center gutter fold guide that hides on export).
-- **Page Background:** Each page supports a solid background color picker or an imported background image (e.g., paper texture, sky, full-bleed backdrop).
+### 4.1 Pinned rendering constants (in `core/`)
 
-### 4.2 Moveable, Resizable Frames with Overflow Control
+- Ink widths (page px @ 300 DPI, at content scale 1.0): fine 4, medium 8, thick 16. Scale with `content.scale`.
+- `perfect-freehand` options pinned in one module (thinning, smoothing, streamline, taper). `simulatePressure` = `stroke.simulatedPressure`.
+- Fonts: Comic Neue (speech/thought/caption), Bangers (shout). Bundled, OFL-licensed, preloaded before any measuring.
+- Bubble font sizes (page px @ 300 DPI): small ≈ 9pt, normal ≈ 11pt, big ≈ 14pt.
 
-- **Frame Creation:** "Add Frame" button drops a default rectangular panel onto the page (plus optional quick-grid templates like 2x2 or 3-row).
-- **Move & Resize:** Selecting a frame in Layout Mode shows 8 resize handles. Dragging corners/edges resizes the frame on the page and proportionally scales its internal sketch, ink, and color layers.
-- **Strict Clipping vs. Overflow Spillover:**
-  - **Clipped (Below/Inside):** Background sketch, color fills, and ink strokes render inside a clipped region (`ctx.clip()`). Anything extending outside the frame boundary is hidden.
-  - **Unclipped (Above):** `overflowElements` (speech bubbles, thought clouds, sound effects) render in a pass above the frame border with clipping disabled, allowing bubbles to overlap the frame border or bridge two adjacent frames.
+## 5. Functional Requirements
 
-### 4.3 Viewport Camera & Easy "Zoom to Frame"
+### 5.1 Projects
 
-- **Two Explicit Modes:**
-  - **Page Layout Mode:** View the whole single page or double spread; drag/resize frames, edit page background, reorder pages.
-  - **Frame Draw Mode:** Focus on drawing inside one active frame.
-- **One-Tap Zoom to Frame:** Double-tapping a frame (or tapping a "Focus Frame" icon on a selected frame) smoothly animates the camera pan/zoom so the selected frame fills ~85% of the viewport, centered cleanly.
-- Provide a persistent "Back to Full Page" button in the top corner while zoomed in.
-- **Manual Pan & Pinch-Zoom:** Two-finger pinch/drag (touch) or Space+drag / scroll-wheel (desktop) works in both modes.
+- Home screen: project list with cover thumbnails; New, Open, Duplicate, Delete (confirm dialog).
+- New project: page size presets (A4 Portrait, US Comic 6.625" × 10.25", Square Zine 8" × 8") or custom trim width/height. DPI 300 default. Bleed 0.125" default.
 
-### 4.4 Simplified Drawing & Coloring Pipeline
+### 5.2 Pages & Spreads
 
-- **Import Sketch into Frame:** Select a frame → "Add Sketch" → upload photo/scan → pan/pinch-scale the photo inside the frame → lock sketch. Automatically tints the sketch faint cyan/blue at 30% opacity.
-- **Ink Tool:** Renders smooth, tapered strokes using `perfect-freehand` from raw pointer points.
-  - **Stylus Support & Palm Guard:** Uses Pointer Events (`pointerType`, `pressure`). Includes a "Pen Only" toggle in the toolbar: when active, `pointerType === 'pen'` draws while single-finger `pointerType === 'touch'` pans/ignores stray palm rests.
-  - 3 brush sizes (Fine, Medium, Thick) + Eraser (stroke eraser or pixel eraser) + prominent Undo / Redo buttons.
-- **Smart Reference-Layer Paint Bucket:**
-  - Tapping inside a closed ink region flood-fills onto the frame's Color Layer (underneath the ink).
-  - **Reference Rasterization:** The flood-fill worker rasterizes the frame's vector `inkStrokes` onto an offscreen mask, performs morphological gap-closing (e.g., 2px radius so small gaps in hand-drawn lines don't leak), runs flood-fill, and expands the fill mask by 1–2px underneath the black ink lines to eliminate white anti-aliasing halos.
-  - Runs inside a Web Worker so large frames never freeze the UI.
-- **Speech Bubbles:**
-  - Button to add a Speech, Thought, Shout, or Caption box.
-  - Double-tap to type text; bubble auto-sizes around text; draggable handle moves the tail tip toward the speaking character.
+- Page strip (thumbnails, lazy-generated) at bottom.
+- Add Single Page / Add Spread; Delete; Duplicate; drag to reorder.
+- Converting single ↔ spread is out of scope.
+- Spread shows a center gutter fold guide (hidden on export).
+- Guides (editor only): trim line, bleed edge, safe area.
+- Background: solid color (fill palette) or imported image covering trim + bleed.
 
-### 4.5 Export & Storage
+### 5.3 Frames
 
-- **Auto-Save:** Saves project state and PNG assets automatically to IndexedDB (via `idb-keyval` or `Dexie`) after every action.
-- **Portable Project Backup:** Export/Import `.comic` (ZIP containing `project.json` + `/assets/*.png`) so projects can move between devices or into a future Android app.
-- **Print Export:**
-  - **Export Current Page (PNG):** Renders at full configured print resolution (e.g., 2480 x 3508 px), hiding sketch layers and UI guides.
-  - **Export Full Comic (PDF):** Uses `pdf-lib` client-side to assemble all pages (handling both single pages and double-wide spreads accurately) into a single print-ready PDF.
+- Add Frame (default rectangle); templates: 1 panel, 2-row, 3-row, 2×2, 2+1, laid out inside the safe area with 0.125" gutters.
+- Delete, Duplicate, Bring Forward, Send Back.
+- 8 handles when selected in Layout Mode: corners scale uniformly, edges crop (see §3).
+- Snapping (toggleable): to other frames' edges at gutter distance, to trim, bleed, and safe-area guides.
+- Frames may extend into bleed (full-bleed panels).
+- **Clipping:** sketch, fills, ink render clipped to `bounds`. Border drawn above. Bubbles drawn in a final unclipped pass above all frames.
 
-## 5. Recommended Tech Stack (Web MVP)
+### 5.4 Modes & Camera
 
-- **Framework:** React + TypeScript + Vite
-- **State & Undo/Redo:** Zustand + `zundo` (temporal middleware for clean command-stack undo/redo)
-- **Rendering:** Dual-layer HTML5 `<canvas>` (main scene canvas + active stroke preview canvas for zero-lag drawing) + SVG overlay for interactive bubble handles/text editing
-- **Ink Smoothing:** `perfect-freehand`
-- **Flood Fill:** Custom scanline flood-fill + gap-closer inside a dedicated Web Worker
-- **Storage & Export:** `jszip` (`.comic` archive), `idb` (local persistence), `pdf-lib` (multi-page PDF generation)
+- **Layout Mode:** whole page/spread; select/move/resize frames; edit background; manage pages; add/move bubbles.
+- **Draw Mode:** one active frame; drawing clipped to it. Tapping a different frame switches the active frame.
+- **Zoom to Frame:** double-tap a frame in Layout Mode (or "Focus" button on selected frame) → 300ms animated pan/zoom so frame fills ~85% of viewport; enters Draw Mode.
+- Persistent "Back to Full Page" button while in Draw Mode.
+- Manual pan/zoom in both modes (see §5.5); scroll-wheel / Space+drag on desktop.
 
-## 6. Suggested Build Milestones
+### 5.5 Input
 
-1. **Milestone 1 (Core Scene & Frames):** Project setup (single/spread pages), moveable/resizable frames, camera pan/zoom, and one-tap Zoom to Frame.
-2. **Milestone 2 (Sketch & Ink):** Sketch photo importer (auto-blue tint + lock), `perfect-freehand` ink drawing with Pen-Only mode, and Undo/Redo.
-3. **Milestone 3 (Smart Color & Bubbles):** Offscreen Web Worker reference-layer paint bucket + draggable SVG speech bubbles with spillover above frame borders.
-4. **Milestone 4 (Persistence & Print Export):** IndexedDB auto-save, `.comic` ZIP export/import, and high-res PNG / multi-page PDF export.
+**Pen Only mode** (default on when a `pointerType === 'pen'` has been seen on this device):
+
+- Pen: draws / uses active tool.
+- 1 finger: pan. 2 fingers: pan + pinch-zoom. Finger tap: select.
+- Stylus eraser end / barrel button (if reported via `pointerType`/`buttons`): eraser.
+
+**Finger / passive stylus mode** (default when no pen has been seen; auto-switches to Pen Only on first `pen` event):
+
+- 1 finger/stylus: draws. 2 fingers: pan + pinch-zoom; a stroke started within ~80ms before a second touch lands is cancelled.
+- Palm guard: ignore touches with contact `width`/`height` above a threshold; ignore new touches while a stroke is in progress.
+- Pressure simulated from velocity (`simulatedPressure: true`).
+
+**Gestures:**
+
+- Double-tap frame (Layout Mode): zoom to frame. Double-tap bubble (any mode): edit text. Double-tap on canvas in Draw Mode: no action.
+- 2-finger tap: undo. 3-finger tap: redo. Toggleable in Settings.
+- Use `getCoalescedEvents()` for ink input.
+
+**Settings** (app-level, localStorage, not in project): Pen Only override, tap gestures on/off, snapping on/off.
+
+### 5.6 Sketch Import (scanner workflow)
+
+1. Select frame → "Add Sketch" → choose scanned image file (`<input type="file" accept="image/*">`).
+2. **Region select:** drag a rectangle over the scan to choose what goes in the frame. Aspect locked to frame aspect by default; toggle to free rectangle (free selection is fitted to cover the frame, centered).
+3. **Auto clean-up (worker):** grayscale + auto-levels (paper → white, pencil → dark). Rendered with faint cyan/blue tint at 30% opacity.
+4. **Place:** pan / pinch-scale / rotate inside the frame → "Lock".
+5. Stored as JPEG (q 0.85), downscaled so it covers at most 2× the frame size at 300 DPI. Cropped region only.
+6. One sketch per frame. Sketch hide/show toggle; unlock to re-place.
+
+### 5.7 Ink
+
+- Tool sizes: Fine, Medium, Thick (§4.1). `perfect-freehand` outlines.
+- Ink palette: black (default) + ~8 fixed colors. No custom picker.
+- Dual canvas: active stroke drawn on a preview canvas; committed to scene on pointerup.
+- **Eraser:** stroke eraser only; touching a stroke deletes the whole stroke.
+
+### 5.8 Color Fill
+
+- **Bucket:** tap inside a region in Draw Mode → appends `FillAction { seed, color }` to the frame.
+- **Boundaries:** ink strokes and frame bounds. Sketch layer is never a boundary.
+- **Fill algorithm (worker, `core/fill`):**
+  1. Rasterize frame `inkStrokes` to a mask at target resolution (screen-res for display, print-res for export), in content space, clipped to frame bounds.
+  2. Morphological closing, ~2px radius at print resolution (scaled proportionally at other resolutions), so small gaps don't leak.
+  3. Apply fill actions in order: scanline flood fill from each seed; later fills overwrite earlier ones in their region.
+  4. Dilate each fill region 1–2px under ink lines to remove anti-aliasing halos.
+- **Cache:** per-frame color raster at screen resolution, invalidated when ink, fills, content scale, or bounds change. Recompute in worker; show previous raster until ready.
+- **Fill eraser:** bucket sub-mode; tap a region → removes all fill actions whose seed lies in that region.
+- Fills follow ink edits (recomputed). An ink edit that opens a gap may cause a fill to leak; undo fixes it.
+- **Fill palette:** ~24 curated colors + "recent colors" row + full custom picker behind "More".
+
+### 5.9 Speech Bubbles
+
+- Add Speech / Thought / Shout / Caption (Layout or Draw Mode).
+- Double-tap to edit text (HTML textarea overlay positioned over bubble; Android soft keyboard).
+- Text auto-wraps to `width`; height derived. Drag side handle to change width.
+- Shapes drawn procedurally: speech = oval, thought = cloud + circle-trail tail, shout = spiky burst, caption = rectangle (no tail).
+- Drag body to move; drag tail handle to aim tail.
+- Anchoring per §4 schema rules.
+
+### 5.10 Undo / Redo
+
+- Zustand + `zundo`. One global history per project, all pages.
+- One step per gesture: stroke, fill tap, completed frame drag/resize, bubble move, committed text edit, page/frame add/delete/reorder. History paused during drags.
+- Not undoable: camera, mode, selection, settings.
+- Depth 200; in-memory only (cleared on reload).
+- Undoing a change on another page navigates to that page.
+- Prominent Undo / Redo buttons always visible.
+- Deletes inside the history are not confirmed. Deletes that can't be undone (projects from the project list) require confirmation.
+
+### 5.11 Storage & Backup
+
+- **IndexedDB** (`idb`), database `comic-studio`:
+  - `projects` store: project JSON. Saved debounced ~1s after last change, and immediately on `visibilitychange` (hidden) / `pagehide`.
+  - `assets` store: blobs keyed by content hash (dedup). Unreferenced assets garbage-collected on project save (ignoring assets referenced by undo history in the current session).
+- Call `navigator.storage.persist()` after install / first project creation.
+- **`.comic` export/import:** ZIP (`jszip`) with `project.json` + `assets/<hash>.<ext>`. Import validates `schemaVersion` and runs migrations.
+- **Backup:** "Back Up" button → builds `.comic` → `navigator.share({ files })` (Android share sheet → Drive etc.); falls back to download.
+- **Reminder:** gentle prompt if ≥7 days since last backup of a project that changed since.
+
+### 5.12 Print Export
+
+- **Print-shop target.** Output RGB (no CMYK conversion).
+- **PNG (current page):** trim + bleed at 300 DPI. Hides sketches, guides, gutter fold, selection UI.
+- **PDF (full comic, `pdf-lib`):**
+  - Each page = trim + bleed. PDF TrimBox and BleedBox set.
+  - Spreads split into two PDF pages at the gutter; bleed on outer edges only.
+  - Rendered one page at a time in a worker (OffscreenCanvas), fills re-rasterized at print resolution; progress bar; memory bounded.
+- Export resolution independent of screen caches.
+
+## 6. Tech Stack
+
+- **App:** React + TypeScript + Vite, PWA (vite-plugin-pwa / Workbox).
+- **State & Undo:** Zustand + `zundo`.
+- **Rendering:** HTML5 Canvas (scene canvas + active-stroke preview canvas); HTML overlay for text editing and bubble handles.
+- **Ink:** `perfect-freehand`.
+- **Fill:** custom scanline flood fill + morphological closing in a Web Worker.
+- **Storage/Export:** `idb`, `jszip`, `pdf-lib`.
+- **Tests:** Vitest (core), Playwright (smoke flows on desktop Chrome).
+- **Lint:** ESLint with `src/core` import restrictions.
+- **CI/Deploy:** GitHub Actions → GitHub Pages.
+
+## 7. Milestones
+
+1. **M1 – Schema, Persistence & Frames:** schema + migrations scaffold, IndexedDB auto-save, project list, pages (single/spread, trim/bleed/safe guides, reorder), frames (move, corner-scale, edge-crop, snapping, templates, z-order), camera + Zoom to Frame, global undo/redo, PWA install on GitHub Pages.
+2. **M2 – Sketch & Ink:** scanner import (region select, clean-up, place, lock), ink with Pen Only + finger/passive-stylus modes, palm guard, stroke eraser, ink palette, tap gestures + settings.
+3. **M3 – Color & Bubbles:** fill actions + worker flood fill + raster cache, fill eraser, fill palette; bubbles (4 variants, anchoring, bundled fonts, wrap, tail).
+4. **M4 – Export & Backup:** `.comic` export/import, share-sheet backup + reminders, PNG export, print-shop PDF (bleed, TrimBox/BleedBox, split spreads).
+5. **M5 – Google Drive:** one-tap direct upload via Drive API (`drive.file` scope, Google Identity Services). Requires GCP project + OAuth client for the Pages origin; sign in with a parent account (Family Link accounts may block third-party OAuth).
+
+## 8. Performance Targets (reference device)
+
+| Action | Target |
+|---|---|
+| Ink stroke preview | No visible lag; ≤16ms JS per pointer batch |
+| Fill tap → visible color | ≤300ms, full-page frame, screen resolution |
+| Zoom to Frame animation | 300ms @ 60fps |
+| Open 24-page project | ≤2s (thumbnails lazy) |
+| Export 24-page PDF @ 300 DPI | ≤60s with progress bar, no OOM |
+
+Display caches at screen resolution only; print resolution only during export.
+
+## 9. Out of Scope (MVP)
+
+Native Android client; cloud sync; CMYK output; non-rectangular or rotated frames; single ↔ spread conversion; pixel eraser; layers; gradients; free text outside bubbles; SFX lettering tools; custom ink colors; automatic perspective correction; multiple sketches per frame.
