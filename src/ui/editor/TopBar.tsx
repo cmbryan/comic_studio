@@ -3,6 +3,7 @@ import { navigate } from '../router'
 import { redoAction, undoAction } from '../store/actions'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
+import { ExportButton } from './export/ExportButton'
 import { IconHome, IconRedo, IconUndo } from './icons'
 
 export function TopBar() {
@@ -31,6 +32,7 @@ export function TopBar() {
           <span>Redo</span>
         </button>
       </div>
+      <ExportButton />
     </header>
   )
 }
