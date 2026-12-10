@@ -1,0 +1,19 @@
+.backup-button { white-space: nowrap; }
+
+.backup-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap) 20px;
+  padding: 12px 12px 12px 20px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  color: var(--ink);
+}
+
+.backup-reminder p { margin: 0; max-width: 60ch; color: var(--ink-dim); }
+.backup-reminder strong { color: var(--ink); margin-right: 4px; }
+
+.backup-reminder-actions { display: flex; gap: var(--gap); }

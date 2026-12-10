@@ -1,0 +1,174 @@
+/*
+ * Home: comics lie on the studio desk like printed books. The one loud element is the cover:
+ * a paper page with a hard offset shadow that turns accent-yellow when picked up (hover/focus/press).
+ */
+.home {
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: clamp(20px, 4vw, 48px) clamp(16px, 5vw, 64px) 96px;
+}
+
+.home-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: clamp(24px, 4vw, 44px);
+}
+
+.home-header h1 {
+  font-size: clamp(56px, 9vw, 104px);
+  line-height: 0.9;
+  color: var(--accent);
+  text-shadow: 4px 4px 0 var(--panel-2);
+}
+
+.home-actions { display: flex; gap: var(--gap); }
+
+/* Grid of covers */
+.project-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: clamp(24px, 3vw, 40px) clamp(18px, 2.5vw, 32px);
+}
+
+.project-card,
+.new-tile-item { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+.card-open {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+  border-radius: var(--radius-sm);
+}
+.card-open:hover { filter: none; }
+.card-open:active { transform: none; }
+
+.cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  margin-bottom: 10px;
+  overflow: hidden;
+  background: var(--ink);
+  border-radius: 4px;
+  box-shadow: 6px 6px 0 var(--line);
+  transition: transform 140ms ease-out, box-shadow 140ms ease-out;
+}
+.cover img { width: 100%; height: 100%; object-fit: contain; }
+
+.card-open:hover .cover,
+.card-open:focus-visible .cover {
+  transform: translate(-3px, -3px) rotate(-0.6deg);
+  box-shadow: 9px 9px 0 var(--accent);
+}
+.card-open:active .cover { transform: translate(1px, 1px); box-shadow: 3px 3px 0 var(--accent); }
+
+.cover-placeholder { width: 78%; height: 78%; fill: none; stroke: var(--ink-dim); stroke-width: 3; stroke-linecap: round; }
+
+.card-title {
+  font-family: var(--font-comic);
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-meta { font-size: 14px; color: var(--ink-dim); }
+
+.card-reminder {
+  margin: 0;
+  font-size: 14px;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-reminder::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.card-actions { display: flex; gap: 8px; margin-top: auto; }
+.card-actions .backup-button { flex: 1; padding: 0 12px; }
+.card-actions .card-delete:hover { color: var(--danger); }
+
+/* "New comic" tile: an empty cover waiting to be drawn on */
+.new-tile {
+  aspect-ratio: 3 / 4;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  background: transparent;
+  border: 3px dashed var(--line);
+  border-radius: 4px;
+  color: var(--ink-dim);
+  font-family: var(--font-display);
+  font-size: 28px;
+  letter-spacing: 0.04em;
+  transition: border-color 140ms ease-out, color 140ms ease-out;
+}
+.new-tile:hover, .new-tile:focus-visible { filter: none; border-color: var(--accent); color: var(--accent); }
+.new-tile-plus {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.new-tile-plus svg { width: 36px; height: 36px; }
+
+/* Empty state */
+.empty-desk {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 16px;
+  max-width: 520px;
+  margin: clamp(16px, 6vh, 64px) auto 0;
+}
+.empty-art { width: min(320px, 80vw); fill: none; stroke: var(--line); stroke-width: 4; stroke-linejoin: round; }
+.empty-art .empty-pencil { fill: var(--accent); stroke: var(--accent-ink); stroke-width: 3; }
+.empty-desk h2 { font-size: clamp(36px, 5vw, 48px); }
+.empty-desk p { margin: 0; color: var(--ink-dim); font-size: 18px; max-width: 42ch; }
+.empty-desk button.big { min-height: 64px; padding: 0 28px; font-size: 20px; border-radius: var(--radius); margin-top: 8px; }
+
+/* Dialog bits shared by home dialogs */
+.confirm-delete h2 { font-size: 30px; margin-bottom: 8px; overflow-wrap: anywhere; }
+.confirm-delete p { margin: 0 0 20px; color: var(--ink-dim); max-width: 44ch; }
+
+/* Toast */
+.home-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  max-width: min(560px, 92vw);
+  padding: 12px 20px;
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.home-notice:empty { display: none; }
+.home-notice.error { background: var(--danger); color: var(--accent-ink); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cover, .new-tile { transition: none; }
+  .card-open:hover .cover, .card-open:focus-visible .cover { transform: none; }
+}
