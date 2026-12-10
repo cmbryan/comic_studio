@@ -6,5 +6,5 @@
     "types": ["vite/client", "vite-plugin-pwa/client", "node"],
     "noUnusedLocals": false
   },
-  "include": ["src", "e2e"]
+  "include": ["src", "e2e", "dev"]
 }

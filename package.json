@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "check": "npm run lint && npm run typecheck && npm run test"
+    "check": "npm run lint && npm run typecheck && npm run test",
+    "e2e:dev": "playwright test -c playwright.dev.config.ts"
   },
   "dependencies": {
     "@fontsource/bangers": "^5.3.1",
