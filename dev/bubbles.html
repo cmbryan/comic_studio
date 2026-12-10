@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Bubble gallery (dev)</title>
+    <style>
+      body { margin: 0; background: #1d1b2e; color: #f5f3ff; font: 14px system-ui, sans-serif; }
+      header { padding: 8px 12px; }
+      canvas { display: block; margin: 0 12px 12px; background: #fff; }
+    </style>
+  </head>
+  <body>
+    <header>Bubble gallery: 4 variants × 3 sizes, tail directions, anchored frame. <span id="status">loading fonts…</span></header>
+    <canvas id="c"></canvas>
+    <header>Same page rendered in a worker (OffscreenCanvas + loadFontsInWorker):</header>
+    <canvas id="w"></canvas>
+    <script type="module" src="./bubbles.ts"></script>
+  </body>
+</html>
