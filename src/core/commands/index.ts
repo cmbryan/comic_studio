@@ -5,3 +5,4 @@
 export * from './util'
 export * from './pages'
 export * from './frames'
+export * from './sketch'

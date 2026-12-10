@@ -25,6 +25,7 @@ import { useEditorStore } from '../ui/store/editorStore'
 import { useProjectStore } from '../ui/store/projectStore'
 import { cancelFrameDrag, createFrameDrag, finishFrameDrag, updateFrameDrag, type FrameDrag } from './frameGestures'
 import { canPinch, classifyDrawPointer, secondPointerCancelsTool, tapSlop } from './pointerPolicy'
+import { attachSketchPlacement } from './sketchPlacement'
 import { createToolContext, getTool, type DrawTool, type ToolContextHost } from './tools'
 
 const DOUBLE_TAP_MS = 350
@@ -341,6 +342,10 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
     rect = element.getBoundingClientRect()
   }
 
+  // --- hook: sketch placement (#17). Capture-phase listeners; claims pointers on the active frame while
+  // its sketch is unlocked, before this router sees them. ---
+  const detachSketchPlacement = attachSketchPlacement({ element })
+
   element.addEventListener('pointerdown', onPointerDown)
   element.addEventListener('pointermove', onPointerMove)
   element.addEventListener('pointerup', onPointerUp)
@@ -354,6 +359,7 @@ export function attachPointerRouter({ element, renderer }: PointerRouterOptions)
 
   return () => {
     if (gesture.kind === 'frame') cancelFrameDrag(gesture.drag)
+    detachSketchPlacement()
     element.removeEventListener('pointerdown', onPointerDown)
     element.removeEventListener('pointermove', onPointerMove)
     element.removeEventListener('pointerup', onPointerUp)
