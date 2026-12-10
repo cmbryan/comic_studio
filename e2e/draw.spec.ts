@@ -193,16 +193,22 @@ test.describe('draw mode', () => {
   })
 
   test('ink perf: long scribble stays under 16ms JS per pointer batch', async ({ page }) => {
+    test.setTimeout(120_000) // 800 real mouse moves are slow on shared CI runners
     await enterDraw(page, 1)
     await page.getByTestId('ink-size-thick').click()
     await page.evaluate(() => window.__comicStudio!.perf.reset())
-    const a = await inFrame(page, 1, 0.1, 0.2)
+    // Camera is static during the stroke: map frame (u,v) → client once (affine), so the loop
+    // is only mouse moves (per-point page.evaluate round-trips time out on slow CI runners).
+    const tl = await inFrame(page, 1, 0, 0)
+    const br = await inFrame(page, 1, 1, 1)
+    const at = (u: number, v: number) => ({ x: tl.x + (br.x - tl.x) * u, y: tl.y + (br.y - tl.y) * v })
+    const a = at(0.1, 0.2)
     await page.mouse.move(a.x, a.y)
     await page.mouse.down()
     for (let i = 1; i <= 800; i++) {
       const u = 0.1 + 0.8 * ((i % 100) / 100)
       const v = 0.2 + 0.6 * (i / 800) + 0.05 * Math.sin(i / 5)
-      const p = await inFrame(page, 1, u, v)
+      const p = at(u, v)
       await page.mouse.move(p.x, p.y)
     }
     await page.mouse.up()
