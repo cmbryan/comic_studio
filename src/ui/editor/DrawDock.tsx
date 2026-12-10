@@ -3,6 +3,7 @@ import { backToFullPage, zoomToFrame } from '../store/actions'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { IconBack, IconFullPage, IconNext } from './icons'
+import { SketchControls } from './sketch/SketchControls'
 
 export function DrawDock() {
   const activeId = useEditorStore((s) => s.activeFrameId)
@@ -29,6 +30,8 @@ export function DrawDock() {
           <IconNext />
         </button>
       </div>
+
+      <SketchControls />
 
       {/*
         ===== TOOL SLOT (Draw Mode) =====

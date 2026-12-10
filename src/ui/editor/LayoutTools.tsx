@@ -20,6 +20,7 @@ import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { IconBackward, IconCopy, IconFocus, IconForward, IconFrame, IconImage, IconMagnet, IconPaint, IconTemplates, IconTrash } from './icons'
 import { Popover } from './Popover'
+import { AddSketchButton } from './sketch/AddSketchButton'
 
 function useCurrentPage(): ComicPage | undefined {
   const pageId = useEditorStore((s) => s.currentPageId)
@@ -169,6 +170,7 @@ export function FrameBar() {
         <IconFocus />
         <span>Draw in frame</span>
       </button>
+      <AddSketchButton frameId={selectedId} />
       <button onClick={() => duplicateFrameAction(selectedId)} aria-label="Duplicate frame">
         <IconCopy />
         <span className="label-wide">Copy</span>

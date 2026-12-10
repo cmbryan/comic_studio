@@ -12,6 +12,17 @@ import { isGestureActive, useProjectStore } from '../store/projectStore'
 
 const COVER_THROTTLE_MS = 15_000
 
+/** Flush of the mounted editor's autosaver (null when no editor is mounted). */
+let activeFlush: (() => Promise<void>) | null = null
+
+/**
+ * Save any pending change now and resolve once it (and any save already in flight) is stored.
+ * Used by Back Up (`prepare`) so the backup file contains the latest edits. No-op without an editor.
+ */
+export function flushAutosave(): Promise<void> {
+  return activeFlush ? activeFlush() : Promise.resolve()
+}
+
 /** Asset ids referenced anywhere in the in-memory undo/redo history (kept from GC). */
 function historyAssetIds(): string[] {
   const t = useProjectStore.temporal.getState()
@@ -27,6 +38,8 @@ export function useAutosave(): void {
     let lastCoverAt = 0
     let lastCoverPage: unknown = null
     let coverTimer: number | undefined
+    /** Last save started (resolves when stored; never rejects). */
+    let inflight: Promise<void> = Promise.resolve()
 
     const saveCover = async (project: ComicProject) => {
       coverTimer = undefined
@@ -40,26 +53,31 @@ export function useAutosave(): void {
       }
     }
 
-    const flush = () => {
+    const flush = (): Promise<void> => {
       if (timer !== undefined) clearTimeout(timer)
       timer = undefined
       const project = useProjectStore.getState().project
-      if (!project || project === lastSaved) return
+      if (!project || project === lastSaved) return inflight
       lastSaved = project
       const toSave = { ...project, updatedAt: new Date().toISOString() }
-      saveProject(toSave, { keepAssetIds: historyAssetIds() }).catch((err) => console.error('autosave failed', err))
+      const prev = inflight
+      inflight = prev
+        .then(() => saveProject(toSave, { keepAssetIds: historyAssetIds() }))
+        .catch((err: unknown) => console.error('autosave failed', err))
       if (project.pages[0] !== lastCoverPage && coverTimer === undefined) {
         const wait = Math.max(0, COVER_THROTTLE_MS - (Date.now() - lastCoverAt))
         coverTimer = window.setTimeout(() => void saveCover(useProjectStore.getState().project ?? project), wait)
       }
+      return inflight
     }
+    activeFlush = flush
 
     const schedule = () => {
       if (timer !== undefined) clearTimeout(timer)
       timer = window.setTimeout(() => {
         // never save a half-finished drag; retry after it ends
         if (isGestureActive()) schedule()
-        else flush()
+        else void flush()
       }, AUTOSAVE_DEBOUNCE_MS)
     }
 
@@ -67,16 +85,18 @@ export function useAutosave(): void {
       if (s.project !== prev.project && s.project !== lastSaved) schedule()
     })
     const onHidden = () => {
-      if (document.visibilityState === 'hidden') flush()
+      if (document.visibilityState === 'hidden') void flush()
     }
     document.addEventListener('visibilitychange', onHidden)
-    window.addEventListener('pagehide', flush)
+    const onPageHide = () => void flush()
+    window.addEventListener('pagehide', onPageHide)
 
     return () => {
       unsub()
       document.removeEventListener('visibilitychange', onHidden)
-      window.removeEventListener('pagehide', flush)
-      flush()
+      window.removeEventListener('pagehide', onPageHide)
+      if (activeFlush === flush) activeFlush = null
+      void flush()
       if (coverTimer !== undefined) {
         clearTimeout(coverTimer)
         const p = useProjectStore.getState().project
